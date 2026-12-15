@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate (Node ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - node-version: 22
+            consumer-node: 20.19.0
+          - node-version: 24
+            consumer-node: 22.12.0
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          cache: pnpm
+          node-version: ${{ matrix.node-version }}
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check
+        run: pnpm exec vp check
+
+      - name: Typecheck
+        run: pnpm run typecheck
+
+      - name: Test
+        run: pnpm exec vp test
+
+      - name: Pack
+        run: pnpm exec vp pack
+
+      - name: Prepare standalone project
+        run: |
+          consumer="$RUNNER_TEMP/consumer"
+          mkdir "$consumer"
+          pnpm pack --out "$consumer/obsidian-policy.tgz"
+          cp tests/consumer.mjs "$consumer"
+
+      - name: Setup consumer Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.consumer-node }}
+
+      - name: Check packed plugin in standalone Oxlint
+        working-directory: ${{ runner.temp }}/consumer
+        run: |
+          npm install --ignore-scripts --before="$(date -u -d '7 days ago' -Iseconds)" \
+            ./obsidian-policy.tgz oxlint@1.97.0
+          node consumer.mjs
