@@ -26,3 +26,28 @@ export function methodName(callee: Node) {
     return callee.property.name;
   return "";
 }
+
+export function propertyName(node: ESTree.MemberExpression) {
+  if (!node.computed) return node.property.type === "Identifier" ? node.property.name : undefined;
+  return stringValue(node.property);
+}
+
+export function unwrapAssertion(node: Node): Node {
+  while (
+    node.type === "TSAsExpression" ||
+    node.type === "TSNonNullExpression" ||
+    node.type === "TSSatisfiesExpression" ||
+    node.type === "TSTypeAssertion"
+  ) {
+    node = node.expression;
+  }
+  return node;
+}
+
+export function isFunction(node: Node) {
+  return (
+    node.type === "FunctionDeclaration" ||
+    node.type === "FunctionExpression" ||
+    node.type === "ArrowFunctionExpression"
+  );
+}

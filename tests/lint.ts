@@ -16,6 +16,7 @@ export interface Input {
   filename: string;
   code: string;
   pluginName?: string;
+  minAppVersion?: string;
 }
 
 export function lint(inputs: Input[], rules: string[], manifest?: string) {
@@ -26,17 +27,27 @@ export function lint(inputs: Input[], rules: string[], manifest?: string) {
       categories: { correctness: "off" },
       rules: Object.fromEntries(rules.map((rule) => [rule, "error"])),
       overrides: inputs
-        .filter((input) => input.pluginName !== undefined)
-        .map(({ filename, pluginName }) => ({
+        .filter((input) => input.pluginName !== undefined || input.minAppVersion !== undefined)
+        .map(({ filename, pluginName, minAppVersion }) => ({
           files: [filename],
           rules: Object.fromEntries(
-            rules
-              .filter(
-                (rule) =>
-                  rule.startsWith("obsidianmd/commands/") ||
-                  rule.endsWith("/no-problematic-settings-headings"),
-              )
-              .map((rule) => [rule, ["error", { pluginName }]]),
+            rules.flatMap<[string, unknown]>((rule) => {
+              if (
+                pluginName !== undefined &&
+                (rule.startsWith("obsidianmd/commands/no-plugin-name") ||
+                  rule.endsWith("/no-problematic-settings-headings"))
+              ) {
+                return [[rule, ["error", { pluginName }]]];
+              }
+              if (
+                minAppVersion !== undefined &&
+                (rule === "obsidianmd/prefer-file-manager-trash-file" ||
+                  rule === "obsidianmd/prefer-get-language")
+              ) {
+                return [[rule, ["error", { minAppVersion }]]];
+              }
+              return [];
+            }),
           ),
         })),
     };
