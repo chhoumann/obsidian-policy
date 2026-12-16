@@ -131,6 +131,223 @@ const rules = {
       'plugin.addCommand({ name: "NoteTweet helper (NoteTweet)" });',
     ],
   },
+  "commands/no-default-hotkeys": {
+    valid: [
+      'plugin.addCommand({ id: "open", name: "Open" });',
+      'plugin.addCommand({ id: "open", name: "Open", hotkeys: [] });',
+      'plugin.addCommand({ id: "open", name: "Open", hotkeys: [] as Hotkey[] });',
+      'plugin.addCommand({ id: "open", name: "Open", [hotkeys]: [{ modifiers: ["Mod"], key: "k" }] });',
+      "plugin.addCommand(command);",
+    ],
+    invalid: [
+      'plugin.addCommand({ id: "open", name: "Open", hotkeys: [{ modifiers: ["Mod"], key: "k" }] });',
+      'plugin.addCommand({ id: "open", "hotkeys": [{ modifiers: ["Ctrl"], key: "p" }] });',
+      'plugin.addCommand({ id: "open", ["hotkeys"]: myHotkeys });',
+    ],
+  },
+  "hardcoded-config-path": {
+    valid: [
+      "const config = `${vault.configDir}/plugins/my-plugin`;",
+      'const a = ".obsidian-cache"; const b = ".obsidianrc"; const c = ".obsidian2";',
+      'const a = ".obsidian.vimrc"; const b = "https://publish.obsidian.md/site";',
+      "const a = `${base}/.obsidian${suffix}`; const b = `https://${sub}.obsidian.md/`;",
+      "const pattern = /\\.obsidian\\//;",
+    ],
+    invalid: [
+      'const config = ".obsidian";',
+      'const config = ".obsidian/workspace.json";',
+      'const config = "vault/.obsidian/plugins";',
+      "const config = `${vault}/.obsidian/plugins/${id}`;",
+      "const config = String.raw`${vault}\\.obsidian\\plugins`;",
+    ],
+  },
+  "no-forbidden-elements": {
+    valid: [
+      'activeDocument.createElement("div");',
+      'containerEl.createEl("span"); createEl("div");',
+      'const shadow = host.attachShadow({ mode: "open" }); shadow.createEl("style");',
+      'function style(root: ShadowRoot) { root.createEl("style", { text: css }); }',
+      'const style = activeDocument.createElement("style"); el.shadowRoot!.appendChild(style);',
+      'const frameDoc = iframe.contentDocument!; frameDoc.head.createEl("style");',
+      'const style = activeDocument.createElement("style"); iframe.contentWindow?.document.body.append(style);',
+      'function createEl(tag: string) { return tag; } createEl("style");',
+      'activeDocument.createElement("style-editor"); factory.createElement("style");',
+    ],
+    invalid: [
+      'activeDocument.createElement("style");',
+      'activeWindow.document.createElement("link");',
+      'this.containerEl.doc.createElement("STYLE");',
+      'el.ownerDocument?.createElement("link");',
+      'this.containerEl.createEl("style");',
+      'containerEl.createDiv().createEl("Link");',
+      'createEl("style", { text: ".a{}" });',
+      "activeDocument.createElement(`style`);",
+      'createEl("link" as const);',
+    ],
+  },
+  "no-sample-code": {
+    valid: [
+      "this.registerInterval(window.setInterval(() => this.sync(), 1000));",
+      "this.registerInterval(window.setInterval(() => console.log('tick'), 1000));",
+      "this.registerInterval(window.setInterval(() => console.log('setInterval', this.sync()), 1000));",
+      "this.registerDomEvent(this.containerEl, 'click', () => { new Notice('Click'); });",
+      "this.registerDomEvent(activeDocument, 'click', (evt) => { console.log('click', evt); this.handle(evt); });",
+      "this.registerDomEvent(activeDocument, 'click', () => { new Notice('Saved'); });",
+    ],
+    invalid: [
+      "this.registerInterval(window.setInterval(() => console.log('setInterval'), 5 * 60 * 1000));",
+      "this.registerDomEvent(activeDocument, 'click', (_evt: MouseEvent) => { new Notice('Click'); });",
+      "this.registerDomEvent(activeDocument, 'click', (evt: MouseEvent) => { console.log('click', evt); });",
+    ],
+  },
+  "no-tfile-tfolder-cast": {
+    valid: [
+      "if (file instanceof TFile) console.log(file.path);",
+      "const x = value as string; const f: TFile | null = null;",
+      "const a = v as obsidian.TFile; const b = v satisfies TFile;",
+      "const a = v as TFile | TFolder; const b = v as (TFile | TFolder)[];",
+      "const a = v as Promise<TFile>; const b = v as TFile & { extra: string }; const c = k as keyof TFile;",
+      "let f = null as TFile | null; let d = undefined as TFolder | undefined; const list = [] as TFile[];",
+      'const a = children.find((c) => c instanceof TFile && c.extension === "md") as TFile | undefined;',
+      'const b = children.filter((c) => c instanceof TFolder && c.name === "notes") as TFolder[];',
+    ],
+    invalid: [
+      "const myFile = someValue as TFile;",
+      "const myFolder = someValue as TFolder;",
+      "const path = (someValue as TFile).path;",
+      "const file = v as TFile | null;",
+      "const folder = v as undefined | TFolder;",
+      "const target = v as TFile | string;",
+      "const files = children as TFile[];",
+      "const folders = children as readonly TFolder[];",
+      "const files = children as Array<TFile>;",
+      "const folders = children as ReadonlyArray<TFolder>;",
+      "const file = null as TFile;",
+    ],
+  },
+  "object-assign": {
+    valid: [
+      "this.settings = Object.assign({}, DEFAULT_SETTINGS, data);",
+      "Object.assign(settings, data);",
+      "Object.assign(mod.default, overrides); Object.assign(doc.defaultView, globals);",
+      "Object.assign(DEFAULT_SETTINGS, { theme: 'dark' });",
+      "Object.assign(DEFAULT_SETTINGS, a, b);",
+      "function build(data: object) { const defaults = { a: 1 }; return Object.assign(defaults, data); }",
+      "function make(data: object) { const defaultCopy = structuredClone(DEFAULT_SETTINGS); return Object.assign(defaultCopy, data); }",
+    ],
+    invalid: [
+      "Object.assign(defaultConfig, config);",
+      "this.settings = Object.assign(DEFAULT_SETTINGS, loaded);",
+      "this.settings = Object.assign(this.defaults, loaded);",
+      'this.settings = Object.assign(Constants["DEFAULT_SETTINGS"], loaded);',
+    ],
+  },
+  platform: {
+    valid: [
+      "navigator.clipboard.writeText('copy');",
+      "const p = navigator.userAgentData.platform;",
+      "const a = request.userAgent; const b = process.platform;",
+      "const ua = activeWindow.navigator.userAgent;",
+      "function read(navigator: { platform: string }) { return navigator.platform; }",
+      'const key = "platform"; const p = navigator[key];',
+    ],
+    invalid: [
+      "const ua = navigator.userAgent;",
+      "const p = navigator.platform;",
+      "const ua = window.navigator.userAgent;",
+      "const p = window.navigator.platform;",
+      'const ua = navigator["userAgent"];',
+      "const p = navigator[`platform`];",
+      'const wua = window["navigator"]["userAgent"];',
+    ],
+  },
+  "prefer-file-manager-trash-file": {
+    valid: [
+      "this.app.fileManager.trashFile(file);",
+      "const set = new Set(); set.delete(key);",
+      "this.app.vault.create('a.md', ''); this.app.vault.adapter.remove('a.md');",
+      "this.app.vault.trash(file, this.settings.useSystemTrash);",
+      'if (mode === "perm") this.app.vault.delete(file); else this.app.vault.trash(file, true);',
+      'switch (mode) { case "a": this.app.vault.trash(file, true); break; case "b": this.app.vault.trash(file, false); break; }',
+      "mode ? this.app.vault.delete(file) : this.app.fileManager.trashFile(file);",
+      'const method = "delete"; vault[method](file);',
+    ],
+    invalid: [
+      "vault.trash(file, true);",
+      "vault.delete(file);",
+      "this.app.vault.trash(file, false);",
+      "this.app.vault.delete(file, force);",
+      "plugin?.app.vault.delete(file);",
+      "app.vault?.trash(file, true);",
+      'vault["trash"](file, true);',
+      "vault[`delete`](file);",
+      "function remove(v: Vault, file: unknown) { return v.delete(file); }",
+      "function remove(app: App, file: unknown) { const v = app.vault; return v.trash(file, false); }",
+    ],
+  },
+  "prefer-get-language": {
+    valid: [
+      "const lang = getLanguage();",
+      "localStorage.getItem('theme');",
+      "storage.getItem('language');",
+      "window.sessionStorage.getItem('language');",
+      "import i18next from 'i18next';",
+      "const m = require('i18next');",
+      'const fn = "getItem"; localStorage[fn]("language");',
+    ],
+    invalid: [
+      "const lang = localStorage.getItem('language');",
+      "const lang = window.localStorage.getItem('language');",
+      "const lang = activeWindow.localStorage.getItem('language');",
+      'const lang = localStorage["getItem"]("language");',
+      "const lang = window[`localStorage`].getItem('language');",
+      "import LanguageDetector from 'i18next-browser-languagedetector';",
+      "const Detector = require('i18next-browser-languagedetector');",
+    ],
+  },
+  "sample-names": {
+    valid: [
+      "class FieldNotesPlugin {}",
+      "function MyPlugin() {} const SampleModal = 1;",
+      "interface FieldNotesSettings { enabled: boolean }",
+      "const DEFAULT_SETTINGS = { mySetting: 'default' };",
+      "interface Plugins { MyPlugin: unknown }",
+      "type Settings = MyPluginSettings; let modal: SampleModal;",
+    ],
+    invalid: [
+      "class MyPlugin {}",
+      "export default class SampleSettingTab {}",
+      "class SampleModal {}",
+      "interface MyPluginSettings { enabled: boolean }",
+      "type MyPluginSettings = { enabled: boolean };",
+      "const MyPlugin = class extends Plugin {};",
+      "interface PluginSettings { mySetting: string }",
+      "type PluginSettings = { 'mySetting'?: string };",
+    ],
+  },
+  "vault/iterate": {
+    valid: [
+      "vault.getFiles().find((f) => f.stat.size > 100);",
+      'this.app.vault.getMarkdownFiles().find((f) => f.path === "foo");',
+      'store.getFiles().find((f) => f.path === "foo");',
+      'vault.getFiles().filter((f) => f.path === "foo");',
+      "vault.getFiles().find((f) => f.parent?.path === folder.path);",
+      "vault.getFiles().find((f) => f.path !== target);",
+      "vault.getFiles().find(async (f) => f.path === target);",
+      "vault.getFiles().find(({ name }) => name === target);",
+      "vault.getFiles().find(({ path, parent }) => path === parent.path);",
+    ],
+    invalid: [
+      'vault.getFiles().find((f) => f.path === "foo");',
+      "this.app.vault.getFiles().find((f) => f.path === path);",
+      "app.vault.getFiles().find((file) => target == file.path);",
+      "this.vault.getFiles().find((f) => { return f.path === path; });",
+      "vault.getFiles().find((f) => f?.path === path);",
+      "vault.getFiles().find(({ path }) => path === target);",
+      "vault.getFiles().find(({ path: filePath }) => filePath === target);",
+      "vault.getFiles().find(function (this: void, file: TFile) { return target == file.path; });",
+    ],
+  },
   "settings-tab/no-problematic-settings-headings": {
     valid: [
       'class Tab extends PluginSettingTab { display() { new Setting(el).setName("Import settings").setHeading(); } }',
@@ -150,7 +367,7 @@ for (const [rule, { valid, invalid }] of Object.entries(rules)) {
       code,
       filename: `example-${i}.${i % 2 ? "mts" : "cts"}`,
     }));
-    const diagnostics = lint(inputs, all, '{"name":"NoteTweet"}');
+    const diagnostics = lint(inputs, all, '{"name":"NoteTweet","minAppVersion":"1.9.0"}');
     expect(diagnostics.map(({ filename, code }) => `${filename}: ${code}`).sort()).toEqual(
       inputs
         .slice(valid.length)
@@ -159,6 +376,31 @@ for (const [rule, { valid, invalid }] of Object.entries(rules)) {
     );
   });
 }
+
+it("respects minAppVersion from manifest.json and rule options", () => {
+  const code = "this.app.vault.trash(file, true); localStorage.getItem('language');";
+  const versionedRules = [
+    "obsidianmd/prefer-file-manager-trash-file",
+    "obsidianmd/prefer-get-language",
+  ];
+  const diagnostics = lint(
+    [
+      { filename: "manifest-old.ts", code },
+      { filename: "override-166.ts", code, minAppVersion: "1.6.6" },
+      { filename: "override-187.ts", code, minAppVersion: "1.8.7" },
+      { filename: "override-invalid.ts", code, minAppVersion: "latest" },
+    ],
+    versionedRules,
+    '{"name":"NoteTweet","minAppVersion":"1.5.0"}',
+  );
+  expect(diagnostics.map(({ filename, code }) => `${filename}: ${code}`).sort()).toEqual([
+    "override-166.ts: obsidianmd(prefer-file-manager-trash-file)",
+    "override-187.ts: obsidianmd(prefer-file-manager-trash-file)",
+    "override-187.ts: obsidianmd(prefer-get-language)",
+    "override-invalid.ts: obsidianmd(prefer-file-manager-trash-file)",
+    "override-invalid.ts: obsidianmd(prefer-get-language)",
+  ]);
+});
 
 it("reads BOM-prefixed manifests and escapes punctuation", () => {
   const results = lint(

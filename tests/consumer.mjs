@@ -10,14 +10,19 @@ const pkg = JSON.parse(
 assert.deepEqual(Object.keys(pkg.dependencies ?? {}), []);
 assert.equal(subpath, plugin);
 assert.equal(plugin.meta.name, "obsidianmd");
-writeFileSync("manifest.json", JSON.stringify({ name: "Sample Notes" }));
+writeFileSync("manifest.json", JSON.stringify({ name: "Sample Notes", minAppVersion: "1.9.0" }));
 
-const valid = `import { Plugin, PluginSettingTab } from "obsidian";
+const valid = `import { Plugin, PluginSettingTab, TFile, getLanguage } from "obsidian";
 class Notes extends Plugin {
   onload() {
-    this.addCommand({ name: "Open note" });
+    this.addCommand({ id: "open-note", name: "Open note" });
     activeDocument.body.addClass("notes");
     window.setTimeout(() => activeWindow.focus());
+    const file = this.app.vault.getFileByPath("a.md");
+    if (file instanceof TFile) void this.app.fileManager.trashFile(file);
+    const configPath = \`\${this.app.vault.configDir}/plugins/notes\`;
+    const merged = Object.assign({}, DEFAULT_SETTINGS, { configPath, lang: getLanguage() });
+    void merged;
   }
 }
 class Tab extends PluginSettingTab {
@@ -26,11 +31,21 @@ class Tab extends PluginSettingTab {
   }
 }`;
 const invalid = `import { Plugin, PluginSettingTab } from "obsidian";
+import LanguageDetector from "i18next-browser-languagedetector";
+interface MyPluginSettings { mySetting: string }
 class Notes extends Plugin {
   onload() {
-    this.addCommand({ name: "Sample Notes: Open note" });
+    this.addCommand({ name: "Sample Notes: Open note", hotkeys: [{ modifiers: ["Mod"], key: "k" }] });
     document.body.style.color = "red";
     setTimeout(() => globalThis.focus());
+    const file = this.app.vault.getFiles().find((f) => f.path === "a.md") as TFile;
+    void this.app.vault.trash(file, true);
+    const cfg = ".obsidian/plugins/notes";
+    activeDocument.createElement("style");
+    const plat = navigator.platform;
+    const settings = Object.assign(DEFAULT_SETTINGS, loaded);
+    this.registerInterval(window.setInterval(() => console.log("setInterval"), 5 * 60 * 1000));
+    void [LanguageDetector, cfg, plat, settings];
   }
   onunload() { this.app.workspace.detachLeavesOfType("notes"); }
 }
@@ -41,14 +56,26 @@ class Tab extends PluginSettingTab {
   }
 }`;
 const violations = [
-  "4 obsidianmd(commands/no-plugin-name-in-command-name)",
-  "5 obsidianmd(no-static-styles-assignment)",
-  "5 obsidianmd(prefer-active-doc)",
-  "6 obsidianmd(no-global-this)",
-  "6 obsidianmd(prefer-window-timers)",
-  "8 obsidianmd(detach-leaves)",
-  "12 obsidianmd(settings-tab/no-problematic-settings-headings)",
-  "13 obsidianmd(settings-tab/no-manual-html-headings)",
+  "2 obsidianmd(prefer-get-language)",
+  "3 obsidianmd(sample-names)",
+  "3 obsidianmd(sample-names)",
+  "6 obsidianmd(commands/no-default-hotkeys)",
+  "6 obsidianmd(commands/no-plugin-name-in-command-name)",
+  "7 obsidianmd(no-static-styles-assignment)",
+  "7 obsidianmd(prefer-active-doc)",
+  "8 obsidianmd(no-global-this)",
+  "8 obsidianmd(prefer-window-timers)",
+  "9 obsidianmd(no-tfile-tfolder-cast)",
+  "9 obsidianmd(vault/iterate)",
+  "10 obsidianmd(prefer-file-manager-trash-file)",
+  "11 obsidianmd(hardcoded-config-path)",
+  "12 obsidianmd(no-forbidden-elements)",
+  "13 obsidianmd(platform)",
+  "14 obsidianmd(object-assign)",
+  "15 obsidianmd(no-sample-code)",
+  "18 obsidianmd(detach-leaves)",
+  "22 obsidianmd(settings-tab/no-problematic-settings-headings)",
+  "23 obsidianmd(settings-tab/no-manual-html-headings)",
 ];
 
 for (const specifier of ["obsidian-policy", "obsidian-policy/oxlint"]) {
