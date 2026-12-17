@@ -78,33 +78,50 @@ const violations = [
   "23 obsidianmd(settings-tab/no-manual-html-headings)",
 ];
 
-for (const specifier of ["obsidian-policy", "obsidian-policy/oxlint"]) {
+const preset = "obsidian-policy/recommended.json";
+const config = JSON.parse(readFileSync(new URL(import.meta.resolve(preset)), "utf8"));
+assert.deepEqual(config.rules, recommended);
+
+function check(specifier, options, code, expected) {
   writeFileSync(
     ".oxlintrc.json",
-    JSON.stringify({
-      jsPlugins: [specifier],
-      categories: { correctness: "off" },
-      rules: recommended,
-    }),
+    JSON.stringify({ categories: { correctness: "off" }, ...options }),
   );
-  for (const [code, expected] of [
-    [valid, []],
-    [invalid, violations],
-  ]) {
-    writeFileSync("main.ts", code);
-    const run = spawnSync(
-      process.execPath,
-      ["node_modules/oxlint/bin/oxlint", "-f", "json", "main.ts"],
-      { encoding: "utf8" },
-    );
-    assert.ifError(run.error);
-    assert.equal(run.status, expected.length ? 1 : 0, run.stderr || run.stdout);
-    const result = JSON.parse(run.stdout);
-    assert.equal(result.number_of_files, 1);
-    const actual = result.diagnostics
-      .map(({ code, labels }) => `${labels[0].span.line} ${code}`)
-      .sort();
-    assert.deepEqual(actual, expected.toSorted());
-    console.log(specifier, "exit", run.status, actual);
-  }
+  writeFileSync("main.ts", code);
+  const run = spawnSync(
+    process.execPath,
+    ["node_modules/oxlint/bin/oxlint", "-f", "json", "main.ts"],
+    { encoding: "utf8" },
+  );
+  assert.ifError(run.error);
+  assert.equal(run.status, expected.length ? 1 : 0, run.stderr || run.stdout);
+  const result = JSON.parse(run.stdout);
+  assert.equal(result.number_of_files, 1);
+  const actual = result.diagnostics
+    .map(({ code, labels }) => `${labels[0].span.line} ${code}`)
+    .sort();
+  assert.deepEqual(actual, expected.toSorted());
+  console.log(specifier, "exit", run.status, actual);
 }
+
+for (const specifier of ["obsidian-policy", "obsidian-policy/oxlint", preset]) {
+  const options =
+    specifier === preset
+      ? { extends: ["./node_modules/" + preset] }
+      : { jsPlugins: [specifier], rules: recommended };
+  check(specifier, options, valid, []);
+  check(specifier, options, invalid, violations);
+}
+
+check(
+  "preset with settings",
+  {
+    extends: ["./node_modules/" + preset],
+    settings: { obsidian: { pluginName: "Shared", minAppVersion: "1.5.0" } },
+  },
+  `plugin.addCommand({ name: "Shared: Open" });
+plugin.addCommand({ name: "Sample Notes: Open" });
+localStorage.getItem("language");
+vault.trash(file, true);`,
+  ["1 obsidianmd(commands/no-plugin-name-in-command-name)"],
+);

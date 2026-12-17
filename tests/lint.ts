@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { expect } from "vitest";
 
 export interface Diagnostic {
@@ -19,11 +19,17 @@ export interface Input {
   minAppVersion?: string;
 }
 
-export function lint(inputs: Input[], rules: string[], manifest?: string) {
+export function lint(
+  inputs: Input[],
+  rules: string[],
+  manifest?: string,
+  project?: { files?: Record<string, string>; obsidian?: Record<string, string> },
+) {
   const cwd = mkdtempSync(join(tmpdir(), "obsidian-policy-"));
   try {
     const config = {
       jsPlugins: [resolve("dist/index.mjs")],
+      settings: { obsidian: project?.obsidian },
       categories: { correctness: "off" },
       rules: Object.fromEntries(rules.map((rule) => [rule, "error"])),
       overrides: inputs
@@ -53,7 +59,14 @@ export function lint(inputs: Input[], rules: string[], manifest?: string) {
     };
     writeFileSync(join(cwd, ".oxlintrc.json"), JSON.stringify(config));
     if (manifest !== undefined) writeFileSync(join(cwd, "manifest.json"), manifest);
-    for (const { filename, code } of inputs) writeFileSync(join(cwd, filename), code);
+    for (const [filename, code] of [
+      ...Object.entries(project?.files ?? {}),
+      ...inputs.map(({ filename, code }) => [filename, code] as const),
+    ]) {
+      const file = join(cwd, filename);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, code);
+    }
     const run = spawnSync(
       process.execPath,
       [

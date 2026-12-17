@@ -1,8 +1,14 @@
 import type { Context, ESTree, Visitor } from "@oxlint/plugins";
-import { binding, stringValue, unwrapAssertion, type Node } from "./ast";
+import {
+  binding,
+  isGlobalIdentifier,
+  methodName,
+  stringValue,
+  unwrapAssertion,
+  type Node,
+} from "./ast";
 
 const FORBIDDEN_ELEMENTS = new Set(["link", "style"]);
-const DOCUMENT_NAMES = new Set(["document", "activeDocument"]);
 const DOCUMENT_PROPERTIES = new Set(["document", "activeDocument", "doc", "ownerDocument"]);
 const WINDOW_DOCUMENT_PROPERTIES = new Set(["document", "activeDocument"]);
 const OTHER_WINDOW_PROPERTIES = new Set([
@@ -15,39 +21,30 @@ const OTHER_WINDOW_PROPERTIES = new Set([
 ]);
 const INSERTION_METHODS = new Set(["appendChild", "append", "prepend"]);
 
-function memberName(node: ESTree.MemberExpression) {
-  if (!node.computed && node.property.type === "Identifier") return node.property.name;
-  return node.property.type === "Literal" && typeof node.property.value === "string"
-    ? node.property.value
-    : undefined;
-}
-
 function isFrameWindowDocument(node: ESTree.MemberExpression) {
-  if (node.property.type !== "Identifier" || !WINDOW_DOCUMENT_PROPERTIES.has(node.property.name))
-    return false;
+  if (!WINDOW_DOCUMENT_PROPERTIES.has(methodName(node))) return false;
   const object = unwrapAssertion(node.object);
-  return object.type === "MemberExpression" && memberName(object) === "contentWindow";
+  return object.type === "MemberExpression" && methodName(object) === "contentWindow";
 }
 
-function isDocument(node: Node) {
+function isDocument(context: Context, node: Node) {
   node = unwrapAssertion(node);
-  if (node.type === "Identifier") return DOCUMENT_NAMES.has(node.name);
+  if (node.type === "Identifier")
+    return isGlobalIdentifier(context, node, "document", "activeDocument");
   return (
     node.type === "MemberExpression" &&
-    !node.computed &&
-    node.property.type === "Identifier" &&
-    DOCUMENT_PROPERTIES.has(node.property.name) &&
+    DOCUMENT_PROPERTIES.has(methodName(node)) &&
     !isFrameWindowDocument(node)
   );
 }
 
-function isInDocument(node: Node): boolean {
+function isInDocument(context: Context, node: Node): boolean {
   node = unwrapAssertion(node);
-  if (node.type === "ChainExpression") return isInDocument(node.expression);
-  if (isDocument(node)) return true;
-  if (node.type === "MemberExpression") return isInDocument(node.object);
+  if (node.type === "ChainExpression") return isInDocument(context, node.expression);
+  if (isDocument(context, node)) return true;
+  if (node.type === "MemberExpression") return isInDocument(context, node.object);
   if (node.type === "CallExpression" && node.callee.type === "MemberExpression")
-    return isInDocument(node.callee.object);
+    return isInDocument(context, node.callee.object);
   return false;
 }
 
@@ -60,33 +57,17 @@ function isShadowRootAssertion(node: Node) {
   );
 }
 
-function isAmbient(node: Node) {
-  for (let current: Node | null = node; current; current = current.parent) {
-    if (
-      (current.type === "TSDeclareFunction" ||
-        current.type === "VariableDeclaration" ||
-        current.type === "ClassDeclaration" ||
-        current.type === "TSModuleDeclaration") &&
-      current.declare
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
 function forbiddenTag(arg: Node | undefined) {
   if (!arg) return undefined;
   const tag = stringValue(unwrapAssertion(arg))?.toLowerCase();
   return tag && FORBIDDEN_ELEMENTS.has(tag) ? tag : undefined;
 }
 
-function forbiddenCreateElement(node: ESTree.CallExpression) {
+function forbiddenCreateElement(context: Context, node: ESTree.CallExpression) {
   if (
     node.callee.type !== "MemberExpression" ||
-    node.callee.property.type !== "Identifier" ||
-    node.callee.property.name !== "createElement" ||
-    !isDocument(node.callee.object)
+    methodName(node.callee) !== "createElement" ||
+    !isDocument(context, node.callee.object)
   ) {
     return undefined;
   }
@@ -94,11 +75,7 @@ function forbiddenCreateElement(node: ESTree.CallExpression) {
 }
 
 function forbiddenCreateEl(node: ESTree.CallExpression) {
-  if (
-    node.callee.type !== "MemberExpression" ||
-    node.callee.property.type !== "Identifier" ||
-    node.callee.property.name !== "createEl"
-  ) {
+  if (node.callee.type !== "MemberExpression" || methodName(node.callee) !== "createEl") {
     return undefined;
   }
   return forbiddenTag(node.arguments[0]);
@@ -113,13 +90,13 @@ function insertionTarget(element: Node) {
   ) {
     return undefined;
   }
-  const method = memberName(call.callee);
+  const method = methodName(call.callee);
   if (
     method === "insertBefore"
       ? call.arguments[0] === element
       : method === "insertAdjacentElement"
         ? call.arguments[1] === element
-        : INSERTION_METHODS.has(method ?? "")
+        : INSERTION_METHODS.has(method)
   ) {
     return call.callee.object;
   }
@@ -133,11 +110,11 @@ export function noForbiddenElements(context: Context): Visitor {
     if (node.type === "ChainExpression") return isInShadowRoot(node.expression, seen);
     if (node.type === "AssignmentExpression" && node.operator === "=")
       return isInShadowRoot(node.right, seen);
-    if (node.type === "MemberExpression") return memberName(node) === "shadowRoot";
+    if (node.type === "MemberExpression") return methodName(node) === "shadowRoot";
     if (node.type === "CallExpression") {
       const callee = unwrapAssertion(node.callee);
       if (callee.type !== "MemberExpression") return false;
-      const method = memberName(callee);
+      const method = methodName(callee);
       if (method === "attachShadow") return true;
       return (
         (method === "createEl" || method === "createDiv" || method === "createSpan") &&
@@ -171,7 +148,8 @@ export function noForbiddenElements(context: Context): Visitor {
     }
     const writes = variable.references.filter((ref) => ref.writeExpr);
     if (!writes.length) return byName;
-    const holds = (value: Node) => isInShadowRoot(value, seen) || (byName && !isInDocument(value));
+    const holds = (value: Node) =>
+      isInShadowRoot(value, seen) || (byName && !isInDocument(context, value));
     if (def.parent?.type === "VariableDeclaration" && def.parent.kind === "const") {
       return def.node.init !== null && holds(def.node.init);
     }
@@ -182,7 +160,7 @@ export function noForbiddenElements(context: Context): Visitor {
     node = unwrapAssertion(node);
     if (node.type === "ChainExpression") return isInFrameDocument(node.expression, seen);
     if (node.type === "MemberExpression") {
-      const name = memberName(node);
+      const name = methodName(node);
       if (name === "contentDocument" || isFrameWindowDocument(node)) return true;
       if (!name || OTHER_WINDOW_PROPERTIES.has(name) || WINDOW_DOCUMENT_PROPERTIES.has(name))
         return false;
@@ -244,15 +222,13 @@ export function noForbiddenElements(context: Context): Visitor {
   }
 
   function forbiddenGlobalCreateEl(node: ESTree.CallExpression) {
-    if (node.callee.type !== "Identifier" || node.callee.name !== "createEl") return undefined;
-    const variable = binding(context, node.callee);
-    if (variable?.defs.some((def) => !isAmbient(def.node))) return undefined;
+    if (!isGlobalIdentifier(context, node.callee, "createEl")) return undefined;
     return forbiddenTag(node.arguments[0]);
   }
 
   return {
     CallExpression(node) {
-      const createElement = forbiddenCreateElement(node);
+      const createElement = forbiddenCreateElement(context, node);
       const element = createElement ?? forbiddenCreateEl(node) ?? forbiddenGlobalCreateEl(node);
       if (!element) return;
       const receiver =

@@ -1,9 +1,7 @@
 import type { Context, ESTree, Visitor } from "@oxlint/plugins";
-import type { Node } from "./ast";
+import { methodName, isGlobalIdentifier, type Node } from "./ast";
 
 // --- no-sample-code ---
-
-const SAMPLE_DOCUMENTS = new Set(["document", "activeDocument"]);
 
 function isSideEffectFree(node: Node): boolean {
   switch (node.type) {
@@ -44,15 +42,12 @@ function isSideEffectFree(node: Node): boolean {
   }
 }
 
-function isSampleLog(node: Node, label: string) {
+function isSampleLog(context: Context, node: Node, label: string) {
   if (
     node.type !== "CallExpression" ||
     node.callee.type !== "MemberExpression" ||
-    node.callee.computed ||
-    node.callee.object.type !== "Identifier" ||
-    node.callee.object.name !== "console" ||
-    node.callee.property.type !== "Identifier" ||
-    node.callee.property.name !== "log"
+    !isGlobalIdentifier(context, node.callee.object, "console") ||
+    methodName(node.callee) !== "log"
   ) {
     return false;
   }
@@ -72,12 +67,11 @@ function isSampleNotice(node: Node) {
   );
 }
 
-function isSampleIntervalCall(node: ESTree.CallExpression) {
+function isSampleIntervalCall(context: Context, node: ESTree.CallExpression) {
   if (
     node.callee.type !== "MemberExpression" ||
     node.callee.object.type !== "ThisExpression" ||
-    node.callee.property.type !== "Identifier" ||
-    node.callee.property.name !== "registerInterval"
+    methodName(node.callee) !== "registerInterval"
   ) {
     return false;
   }
@@ -85,23 +79,23 @@ function isSampleIntervalCall(node: ESTree.CallExpression) {
   if (
     call?.type !== "CallExpression" ||
     call.callee.type !== "MemberExpression" ||
-    call.callee.object.type !== "Identifier" ||
-    call.callee.object.name !== "window" ||
-    call.callee.property.type !== "Identifier" ||
-    call.callee.property.name !== "setInterval"
+    !isGlobalIdentifier(context, call.callee.object, "window") ||
+    methodName(call.callee) !== "setInterval"
   ) {
     return false;
   }
   const callback = call.arguments[0];
-  return callback?.type === "ArrowFunctionExpression" && isSampleLog(callback.body, "setInterval");
+  return (
+    callback?.type === "ArrowFunctionExpression" &&
+    isSampleLog(context, callback.body, "setInterval")
+  );
 }
 
-function isSampleDomEventCall(node: ESTree.CallExpression) {
+function isSampleDomEventCall(context: Context, node: ESTree.CallExpression) {
   if (
     node.callee.type !== "MemberExpression" ||
     node.callee.object.type !== "ThisExpression" ||
-    node.callee.property.type !== "Identifier" ||
-    node.callee.property.name !== "registerDomEvent"
+    methodName(node.callee) !== "registerDomEvent"
   ) {
     return false;
   }
@@ -109,8 +103,7 @@ function isSampleDomEventCall(node: ESTree.CallExpression) {
   const event = node.arguments[1];
   const callback = node.arguments[2];
   if (
-    target?.type !== "Identifier" ||
-    !SAMPLE_DOCUMENTS.has(target.name) ||
+    !isGlobalIdentifier(context, target, "document", "activeDocument") ||
     event?.type !== "Literal" ||
     event.value !== "click" ||
     callback?.type !== "ArrowFunctionExpression" ||
@@ -122,19 +115,19 @@ function isSampleDomEventCall(node: ESTree.CallExpression) {
   const statement = callback.body.body[0]!;
   return (
     statement.type === "ExpressionStatement" &&
-    (isSampleLog(statement.expression, "click") || isSampleNotice(statement.expression))
+    (isSampleLog(context, statement.expression, "click") || isSampleNotice(statement.expression))
   );
 }
 
 export function noSampleCode(context: Context): Visitor {
   return {
     CallExpression(node) {
-      if (isSampleIntervalCall(node)) {
+      if (isSampleIntervalCall(context, node)) {
         context.report({
           node,
           message: "Remove the sample `registerInterval` call from the plugin template.",
         });
-      } else if (isSampleDomEventCall(node)) {
+      } else if (isSampleDomEventCall(context, node)) {
         context.report({
           node,
           message: "Remove the sample `registerDomEvent` call from the plugin template.",

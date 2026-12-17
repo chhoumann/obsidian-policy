@@ -1,5 +1,5 @@
-import type { Context, ESTree, Visitor } from "@oxlint/plugins";
-import { keyName, methodName, type Node } from "./ast";
+import type { Context, ESTree, VisitorWithHooks } from "@oxlint/plugins";
+import { isFunction, keyName, methodName, type Node } from "./ast";
 import { inSettingsTab, isContainer } from "./lifecycle";
 import { pluginName } from "./manifest";
 
@@ -53,14 +53,6 @@ function children(context: Context, node: Node): Node[] {
   return result;
 }
 
-function isFunction(node: Node) {
-  return (
-    node.type === "FunctionDeclaration" ||
-    node.type === "FunctionExpression" ||
-    node.type === "ArrowFunctionExpression"
-  );
-}
-
 function addsNothing(context: Context, node: Node): boolean {
   if (isFunction(node)) return true;
   if (
@@ -72,7 +64,6 @@ function addsNothing(context: Context, node: Node): boolean {
   if (
     node.type === "CallExpression" &&
     (node.callee.type !== "MemberExpression" ||
-      node.callee.computed ||
       !CALLS_THAT_ADD_NOTHING.has(methodName(node.callee)))
   )
     return false;
@@ -86,7 +77,6 @@ function emptiesTab(context: Context, statement: Node) {
     call.type === "CallExpression" &&
     !call.arguments.length &&
     call.callee.type === "MemberExpression" &&
-    !call.callee.computed &&
     methodName(call.callee) === "empty" &&
     isContainer(context, call.callee.object)
   );
@@ -137,7 +127,7 @@ function heading(top: ESTree.CallExpression) {
   let current: Node = top;
   let nameCall: ESTree.CallExpression | undefined;
   while (current.type === "CallExpression" && current.callee.type === "MemberExpression") {
-    if (!current.callee.computed && methodName(current.callee) === "setName") nameCall ??= current;
+    if (methodName(current.callee) === "setName") nameCall ??= current;
     current = current.callee.object;
   }
   if (
@@ -150,10 +140,14 @@ function heading(top: ESTree.CallExpression) {
   if (label?.type === "Literal" && typeof label.value === "string") return label.value;
 }
 
-export function noProblematicHeadings(context: Context): Visitor {
+export function noProblematicHeadings(context: Context): VisitorWithHooks {
+  let name: string | undefined;
   return {
+    before() {
+      name = undefined;
+    },
     CallExpression(node) {
-      if (methodName(node.callee) !== "setHeading" || !inSettingsTab(node)) return;
+      if (methodName(node.callee) !== "setHeading" || !inSettingsTab(context, node)) return;
       let top = node;
       while (
         top.parent.type === "MemberExpression" &&
@@ -174,7 +168,7 @@ export function noProblematicHeadings(context: Context): Visitor {
       if (!subject || !firstInTab(context, top)) return;
       if (subject === "general")
         context.report({ node, message: 'Avoid using a "General" heading in settings.' });
-      const name = normalize(pluginName(context));
+      name ??= normalize(pluginName(context));
       if (name && (name === subject || name === normalize(label)))
         context.report({ node, message: "Avoid including the plugin name in settings headings." });
     },

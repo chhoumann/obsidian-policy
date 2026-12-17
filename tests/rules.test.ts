@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { recommended, type RuleName } from "../src";
+import preset from "../recommended.json";
+import plugin, { recommended, type RuleName } from "../src";
 import { lint } from "./lint";
 
 const rules = {
@@ -360,6 +361,12 @@ const rules = {
   },
 } satisfies Record<RuleName, { valid: string[]; invalid: string[] }>;
 
+it("enables every registered rule at error severity in the JSON preset", () => {
+  expect(preset.rules).toEqual(
+    Object.fromEntries(Object.keys(plugin.rules).map((name) => [`obsidianmd/${name}`, "error"])),
+  );
+});
+
 const all = Object.keys(recommended);
 for (const [rule, { valid, invalid }] of Object.entries(rules)) {
   it(`accepts allowed uses and reports each violation once for ${rule}`, () => {
@@ -432,3 +439,184 @@ it.each([undefined, "{", "{}"])(
     ]);
   },
 );
+
+it("reports dot and quoted methods but never dynamic identifier keys", () => {
+  const code = `el[setAttribute]("style", "color:red");
+activeWindow[setTimeout](run);
+el["setAttribute"]("style", "color:red");
+activeWindow["setTimeout"](run);
+el.setAttribute("style", "color:red");
+activeWindow.setTimeout(run);
+el[createEl]("style");
+activeDocument[createElement]("link");
+this[registerInterval](window.setInterval(() => console.log("setInterval")));
+this[addCommand]({hotkeys: [key]});`;
+  expect(
+    lint([{ filename: "keys.ts", code }], all)
+      .sort((a, b) => a.labels[0]!.span.line - b.labels[0]!.span.line)
+      .map((d) => [d.labels[0]!.span.line, d.code]),
+  ).toEqual([
+    [3, "obsidianmd(no-static-styles-assignment)"],
+    [4, "obsidianmd(prefer-window-timers)"],
+    [5, "obsidianmd(no-static-styles-assignment)"],
+    [6, "obsidianmd(prefer-window-timers)"],
+  ]);
+});
+
+it("follows aliased and namespaced Obsidian setting tabs and rejects unrelated classes", () => {
+  const body = `{ display() {
+    new Setting(this.containerEl).setName("General").setHeading();
+    this.containerEl.createEl("h2");
+  } }`;
+  const inputs = [
+    {
+      filename: "alias.ts",
+      code: `import {PluginSettingTab as BaseTab} from "obsidian"; class Tab extends BaseTab ${body}`,
+    },
+    {
+      filename: "namespace.ts",
+      code: `import * as obsidian from "obsidian"; class Base extends obsidian.PluginSettingTab {} class Tab extends Base ${body}`,
+    },
+    {
+      filename: "other.ts",
+      code: `import {PluginSettingTab} from "other"; class Tab extends PluginSettingTab ${body}`,
+    },
+    {
+      filename: "local.ts",
+      code: `class PluginSettingTab {} class Tab extends PluginSettingTab ${body}`,
+    },
+  ];
+  expect(
+    lint(inputs, all)
+      .sort((a, b) => a.filename.localeCompare(b.filename) || a.code.localeCompare(b.code))
+      .map((d) => [d.filename, d.code]),
+  ).toEqual([
+    ["alias.ts", "obsidianmd(settings-tab/no-manual-html-headings)"],
+    ["alias.ts", "obsidianmd(settings-tab/no-problematic-settings-headings)"],
+    ["namespace.ts", "obsidianmd(settings-tab/no-manual-html-headings)"],
+    ["namespace.ts", "obsidianmd(settings-tab/no-problematic-settings-headings)"],
+  ]);
+});
+
+it("recognizes runtime globals through ambient declarations and type-only names", () => {
+  const code = `declare const document: Document;
+declare const globalThis: Window;
+declare function setTimeout(fn: unknown): number;
+declare const window: Window;
+type navigator = object;
+type T = typeof document | typeof globalThis;
+document.body;
+globalThis.focus();
+setTimeout(run);
+navigator.platform;
+window.navigator.userAgent;`;
+  expect(
+    lint([{ filename: "ambient.ts", code }], all)
+      .map((d) => d.code)
+      .sort(),
+  ).toEqual([
+    "obsidianmd(no-global-this)",
+    "obsidianmd(platform)",
+    "obsidianmd(platform)",
+    "obsidianmd(prefer-active-doc)",
+    "obsidianmd(prefer-window-timers)",
+  ]);
+});
+
+it("does not mistake type-only imports for local browser values", () => {
+  const code = `import type {navigator} from "./types";
+import {type setTimeout} from "./types";
+navigator.platform;
+setTimeout(run);`;
+  expect(
+    lint([{ filename: "types.ts", code }], all)
+      .map((d) => d.code)
+      .sort(),
+  ).toEqual(["obsidianmd(platform)", "obsidianmd(prefer-window-timers)"]);
+});
+
+it("ignores shadowed browser globals and non-value identifiers", () => {
+  const code = `import {globalThis as other} from "./other";
+function local(document, globalThis, activeWindow, navigator, window, localStorage, createEl, setTimeout) {
+  document.createElement("style");
+  globalThis.focus();
+  activeWindow.setTimeout(run);
+  navigator.platform;
+  window.navigator.userAgent;
+  localStorage.getItem("language");
+  window.localStorage.getItem("language");
+  createEl("style");
+  setTimeout(run);
+}
+globalThis: for (;;) break globalThis;
+type Doc = typeof document;
+interface Example { globalThis: string; document: string; }`;
+  expect(lint([{ filename: "local.ts", code }], all)).toEqual([]);
+});
+
+function locations(result: ReturnType<typeof lint>) {
+  return result
+    .sort(
+      (a, b) =>
+        a.filename.localeCompare(b.filename) || a.labels[0]!.span.line - b.labels[0]!.span.line,
+    )
+    .map((d) => [d.filename, d.labels[0]!.span.line, d.code]);
+}
+
+const nested = {
+  filename: "packages/notes/src/main.ts",
+  code: `plugin.addCommand({name: "Notes: Open"});
+plugin.addCommand({name: "Shared: Open"});
+plugin.addCommand({name: "Root: Open"});
+class Tab extends PluginSettingTab { display() {
+  new Setting(this.containerEl).setName("Notes").setHeading();
+} }
+vault.trash(file, true);
+localStorage.getItem("language");`,
+};
+const rootManifest = '{"name":"Root","minAppVersion":"1.0.0"}';
+const files = { "packages/notes/manifest.json": '{"name":"Notes","minAppVersion":"1.6.6"}' };
+
+it("uses the nearest plugin name and minAppVersion when linting from a monorepo root", () => {
+  const result = lint(
+    [nested, { ...nested, filename: "packages/other/main.ts" }],
+    all,
+    rootManifest,
+    { files },
+  );
+  expect(locations(result)).toEqual([
+    [nested.filename, 1, "obsidianmd(commands/no-plugin-name-in-command-name)"],
+    [nested.filename, 5, "obsidianmd(settings-tab/no-problematic-settings-headings)"],
+    [nested.filename, 7, "obsidianmd(prefer-file-manager-trash-file)"],
+    ["packages/other/main.ts", 3, "obsidianmd(commands/no-plugin-name-in-command-name)"],
+  ]);
+});
+
+it("uses shared Obsidian settings unless a rule overrides them", () => {
+  const override = {
+    ...nested,
+    filename: "packages/notes/src/override.ts",
+    pluginName: "Root",
+    minAppVersion: "1.0.0",
+  };
+  const result = lint([nested, override], all, rootManifest, {
+    files,
+    obsidian: { pluginName: "Shared", minAppVersion: "1.9.0" },
+  });
+  expect(locations(result)).toEqual([
+    [nested.filename, 2, "obsidianmd(commands/no-plugin-name-in-command-name)"],
+    [nested.filename, 7, "obsidianmd(prefer-file-manager-trash-file)"],
+    [nested.filename, 8, "obsidianmd(prefer-get-language)"],
+    [override.filename, 3, "obsidianmd(commands/no-plugin-name-in-command-name)"],
+  ]);
+});
+
+it("resolves settings.obsidian.manifestPath from the lint working directory", () => {
+  const result = lint([nested], all, rootManifest, {
+    files: { ...files, "metadata.json": '{"name":"Shared","minAppVersion":"1.0.0"}' },
+    obsidian: { manifestPath: "metadata.json" },
+  });
+  expect(result.map((d) => [d.labels[0]!.span.line, d.code])).toEqual([
+    [2, "obsidianmd(commands/no-plugin-name-in-command-name)"],
+  ]);
+});
