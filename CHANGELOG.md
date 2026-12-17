@@ -1,5 +1,11 @@
 # obsidian-policy
 
+## 0.3.0
+
+### Minor Changes
+
+- 17c6042: Extend `obsidian-policy/recommended.json` to enable all rules. Rules now find the nearest plugin manifest and accept shared `settings.obsidian` overrides. Improve checks for computed methods, browser globals and aliased setting tabs.
+
 ## 0.2.0
 
 ### Minor Changes
