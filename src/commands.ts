@@ -1,16 +1,13 @@
 import type { Context, ESTree, Visitor, VisitorWithHooks } from "@oxlint/plugins";
 import type { Node } from "./ast";
-import { methodName } from "./ast";
+import { keyName, methodName } from "./ast";
 import { pluginName } from "./manifest";
 
 function isCommandProperty(
   prop: ESTree.ObjectPropertyKind,
   name: string,
 ): prop is Extract<ESTree.ObjectPropertyKind, { type: "Property" }> {
-  if (prop.type !== "Property") return false;
-  const key = prop.key;
-  if (key.type === "Literal") return key.value === name;
-  return !prop.computed && key.type === "Identifier" && key.name === name;
+  return prop.type === "Property" && keyName(prop) === name;
 }
 
 function labelPattern(name: string) {

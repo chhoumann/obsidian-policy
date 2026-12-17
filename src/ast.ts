@@ -1,4 +1,4 @@
-import type { Context, ESTree, Scope } from "@oxlint/plugins";
+import type { Context, ESTree, Reference, Scope } from "@oxlint/plugins";
 
 export type Node = ESTree.Node;
 
@@ -22,9 +22,7 @@ export function keyName(
 }
 
 export function methodName(callee: Node) {
-  if (callee.type === "MemberExpression" && callee.property.type === "Identifier")
-    return callee.property.name;
-  return "";
+  return callee.type === "MemberExpression" ? (propertyName(callee) ?? "") : "";
 }
 
 export function propertyName(node: ESTree.MemberExpression) {
@@ -50,4 +48,41 @@ export function isFunction(node: Node) {
     node.type === "FunctionExpression" ||
     node.type === "ArrowFunctionExpression"
   );
+}
+
+// Oxlint resolves references in value space, including through type-only
+// bindings. Index once per scope so large files don't require repeated scans.
+const references = new WeakMap<Scope, Map<Node, Reference>>();
+
+export function isGlobalIdentifier(
+  context: Context,
+  node: Node | null | undefined,
+  ...names: string[]
+) {
+  if (node?.type !== "Identifier" || (names.length && !names.includes(node.name))) return false;
+  const scope = context.sourceCode.getScope(node);
+  let index = references.get(scope);
+  if (!index) {
+    index = new Map(scope.references.map((ref) => [ref.identifier, ref]));
+    references.set(scope, index);
+  }
+  const ref = index.get(node);
+  if (!ref || ref.init || ("isValueReference" in ref && !ref.isValueReference)) return false;
+  if (node.parent.type === "UnaryExpression" && node.parent.operator === "typeof") return false;
+  // Type queries reference values even though they never execute.
+  for (let parent: Node | null = node.parent; parent; parent = parent.parent) {
+    if (parent.type === "TSTypeQuery" || ("declare" in parent && parent.declare)) return false;
+  }
+  return !ref.resolved?.defs.some((def) => {
+    if ("isVariableDefinition" in def && !def.isVariableDefinition) return false;
+    const { node, parent } = def;
+    if (parent?.type === "ImportDeclaration")
+      return (
+        parent.importKind !== "type" &&
+        !(node.type === "ImportSpecifier" && node.importKind === "type")
+      );
+    return (
+      !("declare" in node && node.declare) && !(parent && "declare" in parent && parent.declare)
+    );
+  });
 }

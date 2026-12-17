@@ -1,6 +1,6 @@
 import type { Context, Visitor, VisitorWithHooks } from "@oxlint/plugins";
-import { binding, isFunction, propertyName, type Node } from "./ast";
-import { supportsMinAppVersion } from "./manifest";
+import { binding, isGlobalIdentifier, isFunction, propertyName, type Node } from "./ast";
+import { parseVersion, supportsMinAppVersion } from "./manifest";
 
 // --- platform ---
 
@@ -14,19 +14,13 @@ export function platform(context: Context): Visitor {
       const name = propertyName(node);
       if (!name || !BANNED_NAVIGATOR_PROPS.has(name)) return;
       const { object } = node;
-      if (
-        object.type === "Identifier" &&
-        object.name === "navigator" &&
-        !binding(context, object)?.defs.length
-      ) {
+      if (isGlobalIdentifier(context, object, "navigator")) {
         context.report({ node, message: PLATFORM_MESSAGE });
         return;
       }
       if (
         object.type === "MemberExpression" &&
-        object.object.type === "Identifier" &&
-        object.object.name === "window" &&
-        !binding(context, object.object)?.defs.length &&
+        isGlobalIdentifier(context, object.object, "window") &&
         propertyName(object) === "navigator"
       ) {
         context.report({ node, message: PLATFORM_MESSAGE });
@@ -37,7 +31,7 @@ export function platform(context: Context): Visitor {
 
 // --- prefer-get-language ---
 
-const GET_LANGUAGE_SINCE = "1.8.7";
+const GET_LANGUAGE_SINCE = parseVersion("1.8.7")!;
 const I18NEXT_DETECTOR = "i18next-browser-languagedetector";
 const I18NEXT_MESSAGE =
   "Use Obsidian's 'getLanguage()' instead of 'i18next-browser-languagedetector' to detect the user's language.";
@@ -65,8 +59,10 @@ export function preferGetLanguage(context: Context): VisitorWithHooks {
       if (first?.type !== "Literal" || first.value !== "language") return;
       const obj = callee.object;
       if (
-        (obj.type === "Identifier" && obj.name === "localStorage") ||
-        (obj.type === "MemberExpression" && propertyName(obj) === "localStorage")
+        isGlobalIdentifier(context, obj, "localStorage") ||
+        (obj.type === "MemberExpression" &&
+          propertyName(obj) === "localStorage" &&
+          isGlobalIdentifier(context, obj.object, "window", "activeWindow", "globalThis", "self"))
       ) {
         context.report({ node, message: LOCAL_STORAGE_MESSAGE });
       }
@@ -83,21 +79,12 @@ export function preferGetLanguage(context: Context): VisitorWithHooks {
 
 const NOT_DEFAULTS = new Set(["default", "defaultView"]);
 
-function targetName(node: Node) {
-  if (node.type === "Identifier") return node.name;
-  if (node.type !== "MemberExpression") return null;
-  if (!node.computed) {
-    return node.property.type === "Identifier" || node.property.type === "PrivateIdentifier"
-      ? node.property.name
-      : null;
-  }
-  return node.property.type === "Literal" && typeof node.property.value === "string"
-    ? node.property.value
-    : null;
-}
-
-function isDefaultsName(name: string | null) {
-  return name !== null && !NOT_DEFAULTS.has(name) && name.toLowerCase().includes("default");
+function isDefaultsName(node: Node) {
+  let name;
+  if (node.type === "Identifier") name = node.name;
+  if (node.type === "MemberExpression")
+    name = node.property.type === "PrivateIdentifier" ? node.property.name : propertyName(node);
+  return !!name && !NOT_DEFAULTS.has(name) && name.toLowerCase().includes("default");
 }
 
 function isFreshLocalObject(context: Context, target: Node) {
@@ -131,16 +118,13 @@ export function objectAssign(context: Context): Visitor {
       const [target, source] = node.arguments;
       if (
         node.callee.type === "MemberExpression" &&
-        !node.callee.computed &&
-        node.callee.object.type === "Identifier" &&
-        node.callee.object.name === "Object" &&
-        node.callee.property.type === "Identifier" &&
-        node.callee.property.name === "assign" &&
+        propertyName(node.callee) === "assign" &&
+        isGlobalIdentifier(context, node.callee.object, "Object") &&
         node.arguments.length === 2 &&
         target &&
         source &&
         source.type !== "ObjectExpression" &&
-        isDefaultsName(targetName(target)) &&
+        isDefaultsName(target) &&
         !isFreshLocalObject(context, target)
       ) {
         context.report({

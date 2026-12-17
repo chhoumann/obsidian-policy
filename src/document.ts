@@ -1,7 +1,6 @@
-import type { Context, ESTree, Visitor, Scope } from "@oxlint/plugins";
+import type { Context, ESTree, Visitor } from "@oxlint/plugins";
 import type { Node } from "./ast";
-import { binding, methodName, stringValue } from "./ast";
-import { isGlobalUse } from "./globals";
+import { binding, isGlobalIdentifier, keyName, methodName, stringValue } from "./ast";
 
 function isCast(node: Node | null) {
   return (
@@ -19,29 +18,12 @@ function unwrap(node: Node | undefined | null) {
   return node;
 }
 
-function globalIdentifier(context: Context, node: Node | undefined | null, names: string[]) {
-  if (node?.type !== "Identifier" || !names.includes(node.name)) return false;
-  for (let scope: Scope | null = context.sourceCode.getScope(node); scope; scope = scope.upper) {
-    const variable = scope.set.get(node.name);
-    if (
-      variable?.defs.length &&
-      !("isValueVariable" in variable && variable.isValueVariable === false)
-    )
-      return false;
-  }
-  return true;
-}
-
 function active(context: Context, node: Node | undefined | null) {
   while (node && (isCast(node) || node.type === "ChainExpression")) node = node.expression;
-  if (
-    node?.type === "MemberExpression" &&
-    !node.computed &&
-    methodName(node) === "activeDocument"
-  ) {
-    return globalIdentifier(context, unwrap(node.object), ["window", "globalThis", "self"]);
+  if (node?.type === "MemberExpression" && methodName(node) === "activeDocument") {
+    return isGlobalIdentifier(context, unwrap(node.object), "window", "globalThis", "self");
   }
-  return globalIdentifier(context, node, ["activeDocument"]);
+  return isGlobalIdentifier(context, node, "activeDocument");
 }
 
 // The main document can be an explicit fallback or one of several targets.
@@ -57,6 +39,17 @@ function handlesPopouts(context: Context, value: Node) {
     ["??", "||"].includes(parent.operator)
   )
     return active(context, parent.left);
+  // Installing the main document on the global object is not a focused-window operation.
+  if (parent.type === "Property" && keyName(parent) === "document") {
+    const call = parent.parent.parent;
+    return (
+      call?.type === "CallExpression" &&
+      call.callee.type === "MemberExpression" &&
+      methodName(call.callee) === "assign" &&
+      isGlobalIdentifier(context, call.callee.object, "Object") &&
+      isGlobalIdentifier(context, call.arguments[0], "globalThis", "global", "window")
+    );
+  }
   if (parent.type !== "ArrayExpression") return false;
   return parent.elements.some((item) => {
     if (!item || item === value) return false;
@@ -65,7 +58,6 @@ function handlesPopouts(context: Context, value: Node) {
     if (other.type === "ChainExpression") other = other.expression;
     return (
       other.type === "MemberExpression" &&
-      !other.computed &&
       ["doc", "document", "ownerDocument", "activeDocument"].includes(methodName(other))
     );
   });
@@ -75,7 +67,6 @@ function listener(context: Context, fn: Node, allowRemoval: boolean) {
   const call = fn.parent;
   if (call?.type !== "CallExpression" || !call.arguments.some((arg) => arg === fn)) return false;
   const { callee } = call;
-  if (callee.type === "MemberExpression" && callee.computed) return false;
   const method = methodName(callee);
   let target;
   if (
@@ -88,7 +79,7 @@ function listener(context: Context, fn: Node, allowRemoval: boolean) {
     (callee.type === "Identifier" && callee.name === "registerDomEvent")
   )
     target = call.arguments[0];
-  return globalIdentifier(context, unwrap(target), ["document", "window"]);
+  return isGlobalIdentifier(context, unwrap(target), "document", "window");
 }
 
 function inMainWindowListener(context: Context, node: Node) {
@@ -117,7 +108,7 @@ function member(node: Node, computed = false) {
   if (
     parent?.type === "MemberExpression" &&
     parent.object === node &&
-    (computed || (methodName(parent) && !parent.computed))
+    (computed || methodName(parent))
   )
     return parent;
 }
@@ -193,12 +184,7 @@ function transient(context: Context, property: Called) {
     if (access && called(access) && ["remove", "detach"].includes(methodName(access)))
       removed = true;
     const call = id.parent;
-    if (
-      call.type !== "CallExpression" ||
-      call.callee.type !== "MemberExpression" ||
-      call.callee.computed
-    )
-      continue;
+    if (call.type !== "CallExpression" || call.callee.type !== "MemberExpression") continue;
     const name = methodName(call.callee);
     const position = additions.get(name);
     if (position !== undefined && call.arguments[position] === id) added = true;
@@ -231,14 +217,12 @@ function mutates(element: string, property: ESTree.MemberExpression) {
     return (
       name === "style" &&
       called(last) &&
-      !last.computed &&
       ["setProperty", "removeProperty"].includes(methodName(last))
     );
   }
   return (
     name === "classList" &&
     called(last) &&
-    !last.computed &&
     ["add", "remove", "toggle", "replace"].includes(methodName(last))
   );
 }
@@ -246,13 +230,8 @@ function mutates(element: string, property: ESTree.MemberExpression) {
 export function preferActiveDoc(context: Context): Visitor {
   return {
     Identifier(node) {
-      if (
-        node.name !== "document" ||
-        ("label" in node.parent && node.parent.label === node) ||
-        (node.parent.type === "TSEnumMember" && node.parent.id === node)
-      )
+      if (!isGlobalIdentifier(context, node, "document") || inMainWindowListener(context, node))
         return;
-      if (!isGlobalUse(context, node) || inMainWindowListener(context, node)) return;
       let value: Node = node;
       while (isCast(value.parent)) value = value.parent;
       if (handlesPopouts(context, value)) return;

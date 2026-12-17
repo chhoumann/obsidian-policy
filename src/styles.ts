@@ -1,9 +1,9 @@
 import type { Context, Visitor } from "@oxlint/plugins";
 import type { Node } from "./ast";
-import { keyName, methodName, stringValue } from "./ast";
+import { keyName, methodName, propertyName, stringValue } from "./ast";
 
 function inlineStyle(node: Node) {
-  return node.type === "MemberExpression" && !node.computed && methodName(node) === "style";
+  return methodName(node) === "style";
 }
 
 function fixed(node: Node | undefined) {
@@ -22,7 +22,7 @@ export function noStaticStyles(context: Context): Visitor {
     AssignmentExpression(node) {
       const { left, right } = node;
       if (left.type !== "MemberExpression" || !inlineStyle(left.object) || !fixed(right)) return;
-      const key = left.computed ? stringValue(left.property) : methodName(left);
+      const key = propertyName(left);
       if (key === undefined)
         report(node, `element.style[${context.sourceCode.getText(left.property)}]`);
       else if (/^[A-Za-z_$][\w$]*$/.test(key)) report(node, `element.style.${key}`);

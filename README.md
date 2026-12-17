@@ -12,42 +12,18 @@ Use Node 20.19.x or newer in the 20.x series, or Node 22.12 or later. The refere
 
 ## Configure Oxlint
 
-Add the plugin and the rules you want to `.oxlintrc.json`. This example checks source files and leaves tests free to mock browser globals.
+Enable all nineteen rules in `.oxlintrc.json` with the recommended preset. Set individual rules to `"warn"` or `"off"` as needed.
 
 ```json
 {
-  "jsPlugins": ["obsidian-policy/oxlint"],
-  "overrides": [
-    {
-      "files": ["src/**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"],
-      "excludeFiles": ["src/**/*.test.*", "src/**/*.spec.*"],
-      "rules": {
-        "obsidianmd/commands/no-default-hotkeys": "error",
-        "obsidianmd/commands/no-plugin-name-in-command-name": "error",
-        "obsidianmd/detach-leaves": "error",
-        "obsidianmd/hardcoded-config-path": "error",
-        "obsidianmd/no-forbidden-elements": "error",
-        "obsidianmd/no-global-this": "error",
-        "obsidianmd/no-sample-code": "error",
-        "obsidianmd/no-static-styles-assignment": "error",
-        "obsidianmd/no-tfile-tfolder-cast": "error",
-        "obsidianmd/object-assign": "error",
-        "obsidianmd/platform": "error",
-        "obsidianmd/prefer-active-doc": "error",
-        "obsidianmd/prefer-file-manager-trash-file": "error",
-        "obsidianmd/prefer-get-language": "error",
-        "obsidianmd/prefer-window-timers": "error",
-        "obsidianmd/sample-names": "error",
-        "obsidianmd/settings-tab/no-manual-html-headings": "error",
-        "obsidianmd/settings-tab/no-problematic-settings-headings": "error",
-        "obsidianmd/vault/iterate": "error"
-      }
-    }
-  ]
+  "extends": ["./node_modules/obsidian-policy/recommended.json"],
+  "rules": {
+    "obsidianmd/prefer-window-timers": "warn"
+  }
 }
 ```
 
-Run `pnpm exec oxlint src` from the plugin root. Set individual rules to `"warn"` or `"off"` as needed.
+Run `pnpm exec oxlint src` from the plugin root, or lint multiple plugin directories from a monorepo root. To select a subset of rules, use `"jsPlugins": ["obsidian-policy/oxlint"]` and list the rules explicitly.
 
 Both `obsidian-policy` and `obsidian-policy/oxlint` export the same default plugin. Load it once. If you already use `eslint-plugin-obsidianmd`, replace its `jsPlugins` entry and keep the supported `obsidianmd/*` rule IDs. Check for other rules before removing the old package.
 
@@ -64,7 +40,23 @@ export default {
 
 ## Options
 
-The command name and problematic settings heading rules read `name` from `manifest.json` in Oxlint's working directory. Use `pluginName` on either rule to override it, for example in a per-plugin override in a monorepo.
+For each file, the rules look for the nearest `manifest.json` starting in the file's directory and moving up to the filesystem root. Virtual files start in Oxlint's working directory.
+
+Use `settings.obsidian` in `.oxlintrc.json` to share overrides across rules. Each field is optional. Set `manifestPath` to select a specific manifest, relative to Oxlint's working directory or absolute. Shared `pluginName` and `minAppVersion` values override the manifest. Individual rule options take precedence over shared settings.
+
+```json
+{
+  "settings": {
+    "obsidian": {
+      "manifestPath": "packages/notes/manifest.json",
+      "pluginName": "Field Notes",
+      "minAppVersion": "1.8.7"
+    }
+  }
+}
+```
+
+The command name and problematic settings heading rules use the manifest's `name`. To override it per rule, add these entries to `rules` in the Oxlint config.
 
 ```json
 {
@@ -78,7 +70,7 @@ The command name and problematic settings heading rules read `name` from `manife
 
 An empty override disables name matching. A missing or malformed manifest also skips name matching. The other heading checks still run.
 
-The `prefer-file-manager-trash-file` (`1.6.6`) and `prefer-get-language` (`1.8.7`) rules read `minAppVersion` from `manifest.json` and skip reporting when the target version predates the API. Use `minAppVersion` on either rule to override it:
+The `prefer-file-manager-trash-file` (`1.6.6`) and `prefer-get-language` (`1.8.7`) rules read `minAppVersion` from `manifest.json` and skip reporting when the target version predates the API. Use `minAppVersion` on either rule to override it.
 
 ```json
 {
@@ -293,7 +285,7 @@ interface NotesSettings {
 
 ### `obsidianmd/settings-tab/no-manual-html-headings`
 
-Use Obsidian's heading style for sections. In a class extending `PluginSettingTab`, the rule checks `createEl("h1")` through `createEl("h6")` on the tab container, its local aliases, and a `containerEl` parameter.
+Use Obsidian's heading style for sections. In a class extending `PluginSettingTab` (including aliases, namespace imports and local subclasses), the rule checks `createEl("h1")` through `createEl("h6")` on the tab container, its local aliases, and a `containerEl` parameter.
 
 ```ts
 class Tab extends PluginSettingTab {
@@ -336,6 +328,6 @@ const file = this.app.vault.getFileByPath(targetPath);
 
 These checks use syntax and lexical scope. They cannot follow imported base classes, infer types across files (for example, distinguishing an already-narrowed `TFile` from a `TAbstractFile` without a local guard, or tracing a `Vault` passed through an untyped helper), or tell a non-DOM `style` field from a DOM style by type. They report diagnostics only. CSS, manifest validation, automatic fixes and editor suggestions are outside the package's scope.
 
-Run `pnpm install --frozen-lockfile` and `pnpm run release:check` to check formatting, lint, typecheck, run the Oxlint fixtures and build the package. CI also installs the tarball in a standalone project and checks both entry points.
+Run `pnpm install --frozen-lockfile` and `pnpm run release:check` to check formatting, lint, typecheck, run the Oxlint fixtures and build the package. CI also installs the tarball in a standalone project and checks both entry points, the JSON preset and shared settings.
 
 The rules and fixtures are adapted from [Obsidian's MIT-licensed plugin](https://github.com/obsidianmd/eslint-plugin/tree/0.6.0) and the [native Oxlint implementation in NoteTweet](https://github.com/chhoumann/notetweet_obsidian/pull/109). See [LICENSE](LICENSE) and [LICENSE-Obsidian](LICENSE-Obsidian).

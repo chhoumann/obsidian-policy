@@ -1,11 +1,13 @@
 import type { Context, Visitor } from "@oxlint/plugins";
 import type { Node } from "./ast";
-import { binding, keyName, methodName } from "./ast";
+import { binding, isGlobalIdentifier, keyName, methodName, stringValue } from "./ast";
 
-// Follow only local class definitions and imports from Obsidian. A component
-// can detach its own leaves while the plugin itself remains loaded.
-function isPlugin(context: Context, klass: Node | null) {
-  const seen = new Set();
+function extendsObsidianClass(
+  context: Context,
+  klass: Node | null,
+  name: "Plugin" | "PluginSettingTab",
+) {
+  const seen = new Set<Node>();
   while (
     (klass?.type === "ClassDeclaration" || klass?.type === "ClassExpression") &&
     klass.superClass &&
@@ -13,11 +15,12 @@ function isPlugin(context: Context, klass: Node | null) {
   ) {
     seen.add(klass);
     const base = klass.superClass;
-    const namespace =
-      base.type === "MemberExpression" && methodName(base) === "Plugin" && !base.computed;
+    const namespace = base.type === "MemberExpression" && methodName(base) === name;
     const id = namespace ? base.object : base;
     if (id.type !== "Identifier") return false;
     const defs = binding(context, id)?.defs;
+    // Settings tabs may also use the ambient API or a bare global base class.
+    if (!namespace && name === "PluginSettingTab" && id.name === name && !defs?.length) return true;
     if (defs?.length !== 1) return false;
     const { node, parent } = defs[0]!;
     if (
@@ -28,12 +31,26 @@ function isPlugin(context: Context, klass: Node | null) {
       return namespace
         ? node.type === "ImportNamespaceSpecifier"
         : node.type === "ImportSpecifier" &&
+            node.importKind !== "type" &&
             (node.imported.type === "Identifier" ? node.imported.name : node.imported.value) ===
-              "Plugin";
+              name;
+    }
+    if (
+      node.type === "VariableDeclarator" &&
+      node.init?.type === "CallExpression" &&
+      isGlobalIdentifier(context, node.init.callee, "require") &&
+      stringValue(node.init.arguments[0]) === "obsidian"
+    ) {
+      const property = defs[0]!.name.parent;
+      return namespace
+        ? node.id.type === "Identifier"
+        : property.type === "Property" && property.parent === node.id && keyName(property) === name;
     }
     if (namespace) return false;
-    if (node.type === "ClassDeclaration") klass = node;
-    else if (node.type === "VariableDeclarator" && node.init?.type === "ClassExpression")
+    if (node.type === "ClassDeclaration") {
+      if (node.declare && name === "PluginSettingTab" && id.name === name) return true;
+      klass = node;
+    } else if (node.type === "VariableDeclarator" && node.init?.type === "ClassExpression")
       klass = node.init;
     else return false;
   }
@@ -43,7 +60,11 @@ function isPlugin(context: Context, klass: Node | null) {
 export function detachLeaves(context: Context): Visitor {
   return {
     MethodDefinition(node) {
-      if (keyName(node) !== "onunload" || !isPlugin(context, node.parent.parent)) return;
+      if (
+        keyName(node) !== "onunload" ||
+        !extendsObsidianClass(context, node.parent.parent, "Plugin")
+      )
+        return;
       for (const statement of node.value.body?.body ?? []) {
         if (statement.type !== "ExpressionStatement") continue;
         const call = statement.expression;
@@ -59,16 +80,8 @@ export function detachLeaves(context: Context): Visitor {
   };
 }
 
-function isTab(node: Node | null) {
-  return (
-    (node?.type === "ClassDeclaration" || node?.type === "ClassExpression") &&
-    node.superClass?.type === "Identifier" &&
-    node.superClass.name === "PluginSettingTab"
-  );
-}
-
 // Arrows inherit the tab's this. Ordinary callbacks and static members do not.
-function tabThis(node: Node | undefined | null) {
+function tabThis(context: Context, node: Node | undefined | null) {
   if (node?.type !== "ThisExpression") return false;
   for (let child: Node = node; child.parent; child = child.parent) {
     const parent: Node = child.parent;
@@ -79,11 +92,15 @@ function tabThis(node: Node | undefined | null) {
           method.type === "MethodDefinition" &&
           method.value === parent &&
           !method.static &&
-          isTab(method.parent.parent)
+          extendsObsidianClass(context, method.parent.parent, "PluginSettingTab")
         );
       }
       case "PropertyDefinition":
-        return parent.value === child && !parent.static && isTab(parent.parent.parent);
+        return (
+          parent.value === child &&
+          !parent.static &&
+          extendsObsidianClass(context, parent.parent.parent, "PluginSettingTab")
+        );
       case "FunctionDeclaration":
       case "StaticBlock":
       case "ClassBody":
@@ -93,19 +110,18 @@ function tabThis(node: Node | undefined | null) {
   return false;
 }
 
-function tabContainer(node: Node | undefined | null) {
+function tabContainer(context: Context, node: Node | undefined | null) {
   return (
     node?.type === "MemberExpression" &&
-    !node.computed &&
     !node.optional &&
     methodName(node) === "containerEl" &&
-    tabThis(node.object)
+    tabThis(context, node.object)
   );
 }
 
 export function isContainer(context: Context, node: Node) {
   while (node.type === "TSNonNullExpression") node = node.expression;
-  if (tabContainer(node)) return true;
+  if (tabContainer(context, node)) return true;
   if (node.type !== "Identifier") return false;
   const variable = binding(context, node);
   if (variable?.defs.length !== 1 || variable.references.some((ref) => ref.isWrite() && !ref.init))
@@ -113,23 +129,22 @@ export function isContainer(context: Context, node: Node) {
   const { type, name, node: declaration } = variable.defs[0]!;
   if (type === "Parameter") return node.name === "containerEl" && name.parent.type !== "Property";
   if (type !== "Variable" || declaration.type !== "VariableDeclarator") return false;
-  if (declaration.id === name) return tabContainer(declaration.init);
+  if (declaration.id === name) return tabContainer(context, declaration.init);
   const property = name.parent;
   return (
     declaration.id.type === "ObjectPattern" &&
     property.type === "Property" &&
     property.parent === declaration.id &&
     property.value === name &&
-    !property.computed &&
     keyName(property) === "containerEl" &&
-    tabThis(declaration.init)
+    tabThis(context, declaration.init)
   );
 }
 
-export function inSettingsTab(node: Node) {
+export function inSettingsTab(context: Context, node: Node) {
   for (let current = node.parent; current; current = current.parent) {
     if (current.type === "ClassDeclaration" || current.type === "ClassExpression")
-      return isTab(current);
+      return extendsObsidianClass(context, current, "PluginSettingTab");
   }
   return false;
 }
@@ -144,7 +159,7 @@ export function noManualHeadings(context: Context): Visitor {
         tag?.type === "Literal" &&
         typeof tag.value === "string" &&
         /^h[1-6]$/.test(tag.value) &&
-        inSettingsTab(node) &&
+        inSettingsTab(context, node) &&
         isContainer(context, node.callee.object)
       ) {
         context.report({

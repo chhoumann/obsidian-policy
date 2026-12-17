@@ -1,6 +1,14 @@
 import type { Context, ESTree, Visitor, VisitorWithHooks } from "@oxlint/plugins";
-import { binding, isFunction, propertyName, unwrapAssertion, type Node } from "./ast";
-import { supportsMinAppVersion } from "./manifest";
+import {
+  binding,
+  isFunction,
+  keyName,
+  methodName,
+  propertyName,
+  unwrapAssertion,
+  type Node,
+} from "./ast";
+import { parseVersion, supportsMinAppVersion } from "./manifest";
 
 // --- no-tfile-tfolder-cast ---
 
@@ -60,13 +68,7 @@ function isInstanceofTest(node: Node, param: string, name: string) {
 
 function isFoundByInstanceof(expression: Node, name: string) {
   const call = expression.type === "ChainExpression" ? expression.expression : expression;
-  if (
-    call.type !== "CallExpression" ||
-    call.callee.type !== "MemberExpression" ||
-    call.callee.computed ||
-    call.callee.property.type !== "Identifier" ||
-    !ARRAY_SEARCHES.has(call.callee.property.name)
-  ) {
+  if (call.type !== "CallExpression" || !ARRAY_SEARCHES.has(methodName(call.callee))) {
     return false;
   }
   const callback = call.arguments[0];
@@ -116,13 +118,9 @@ export function noTFileTFolderCast(context: Context): Visitor {
 
 // --- vault/iterate ---
 
-function isNamed(node: ESTree.MemberExpression, name: string) {
-  return !node.computed && node.property.type === "Identifier" && node.property.name === name;
-}
-
 function isVaultProperty(node: Node) {
   if (node.type === "Identifier") return node.name === "vault";
-  return node.type === "MemberExpression" && isNamed(node, "vault");
+  return node.type === "MemberExpression" && methodName(node) === "vault";
 }
 
 function isWithin(node: Node, container: Node) {
@@ -131,13 +129,7 @@ function isWithin(node: Node, container: Node) {
 
 function getPathBinding(pattern: ESTree.ObjectPattern) {
   for (const prop of pattern.properties) {
-    if (
-      prop.type === "Property" &&
-      !prop.computed &&
-      prop.key.type === "Identifier" &&
-      prop.key.name === "path" &&
-      prop.value.type === "Identifier"
-    ) {
+    if (prop.type === "Property" && keyName(prop) === "path" && prop.value.type === "Identifier") {
       return prop.value;
     }
   }
@@ -180,7 +172,9 @@ function findByPathValue(context: Context, predicate: Node) {
     isFilePath = (node) => {
       const member = node.type === "ChainExpression" ? node.expression : node;
       return (
-        member.type === "MemberExpression" && isNamed(member, "path") && refs.has(member.object)
+        member.type === "MemberExpression" &&
+        methodName(member) === "path" &&
+        refs.has(member.object)
       );
     };
   } else if (file.type === "ObjectPattern") {
@@ -203,10 +197,10 @@ export function vaultIterate(context: Context): Visitor {
   return {
     MemberExpression(node) {
       if (
-        isNamed(node, "find") &&
+        methodName(node) === "find" &&
         node.object.type === "CallExpression" &&
         node.object.callee.type === "MemberExpression" &&
-        isNamed(node.object.callee, "getFiles") &&
+        methodName(node.object.callee) === "getFiles" &&
         isVaultProperty(node.object.callee.object) &&
         node.parent.type === "CallExpression" &&
         node.parent.callee === node &&
@@ -224,7 +218,7 @@ export function vaultIterate(context: Context): Visitor {
 
 // --- prefer-file-manager-trash-file ---
 
-const TRASH_FILE_SINCE = "1.6.6";
+const TRASH_FILE_SINCE = parseVersion("1.6.6")!;
 const BANNED_VAULT_DELETE = new Set(["trash", "delete"]);
 
 function isVaultType(type: ESTree.TSType): boolean {
@@ -244,7 +238,7 @@ function isVaultType(type: ESTree.TSType): boolean {
 function isVaultReceiver(context: Context, node: Node, seen = new Set<Node>()): boolean {
   node = unwrapAssertion(node);
   if (node.type === "ChainExpression") return isVaultReceiver(context, node.expression, seen);
-  if (node.type === "MemberExpression") return isNamed(node, "vault");
+  if (node.type === "MemberExpression") return methodName(node) === "vault";
   if (node.type !== "Identifier" || seen.has(node)) return false;
   seen.add(node);
   const variable = binding(context, node);
