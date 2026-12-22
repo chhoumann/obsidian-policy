@@ -1,33 +1,127 @@
-# obsidian-policy
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/hero-light.svg">
+    <img src="docs/readme/hero-light.svg" width="428" alt="obsidian-policy">
+  </picture>
+</h1>
 
-Nineteen Obsidian community plugin review rules for [Oxlint](https://oxc.rs/docs/guide/usage/linter.html). The plugin runs inside Oxlint using its JavaScript visitor API. It has no runtime dependencies and needs no ESLint installation.
+obsidian-policy is an [Oxlint](https://oxc.rs/docs/guide/usage/linter.html) plugin with 19 rules for problems that come up in Obsidian community plugin review. Run it while you work and fix them before you submit.
+
+It runs inside Oxlint, so you don't need ESLint. The rules are adapted from Obsidian's own [ESLint plugin](https://github.com/obsidianmd/eslint-plugin/tree/0.6.0) and keep its `obsidianmd/*` rule IDs. The package has no runtime dependencies.
+
+[Install](#install) · [Use an AI agent](#start-with-an-ai-coding-agent) · [Rules](#rules) · [Full docs](https://tools.obsidian.guide/obsidian-policy/)
 
 ## Install
+
+Run one of these in your plugin folder.
+
+```sh
+npm install --save-dev obsidian-policy oxlint
+```
 
 ```sh
 pnpm add -D obsidian-policy oxlint
 ```
 
-Use Node 20.19.x or newer in the 20.x series, or Node 22.12 or later. The reference Oxlint version is 1.97.0.
+```sh
+bun add -d obsidian-policy oxlint
+```
 
-## Configure Oxlint
+You need Node 20.19 or later in the 20.x series, or Node 22.12 or later. The rules are tested against Oxlint 1.97.0.
 
-Enable all nineteen rules in `.oxlintrc.json` with the recommended preset. Set individual rules to `"warn"` or `"off"` as needed.
+## Lint your plugin
+
+Create `.oxlintrc.json` next to your `manifest.json`. The recommended preset turns on all 19 rules as errors.
+
+```json
+{
+  "extends": ["./node_modules/obsidian-policy/recommended.json"]
+}
+```
+
+Then run Oxlint on your source folder with `npx`, `pnpm exec` or `bunx`.
+
+```sh
+npx oxlint src
+```
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/workflow-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/workflow-light.svg">
+    <img src="docs/readme/workflow-light.svg" width="520" alt="Running oxlint on src underlines four example problems and names the rule for each: detach-leaves, no-forbidden-elements, platform, and settings-tab/no-manual-html-headings. Fix them, rerun, then submit.">
+  </picture>
+</p>
+
+Each report gives the file, line and rule. Oxlint exits with status 1 when a rule set to `"error"` reports, so the same command can fail a CI job. On a plugin with 1,039 source files, all 19 rules finished in about 0.9 seconds with 12 threads.
+
+Oxlint also runs its own `correctness` rules by default. To see only the Obsidian rules, add `"categories": { "correctness": "off" }` to the config.
+
+## Start with an AI coding agent
+
+Paste this into Claude Code, Codex or Cursor from the root of your plugin.
+
+```text
+Set up obsidian-policy in this Obsidian plugin and fix everything it reports.
+Docs: https://tools.obsidian.guide/obsidian-policy.md
+
+1. Install obsidian-policy and oxlint as dev dependencies with the package
+   manager this repo's lockfile uses.
+2. If there is no Oxlint config, create .oxlintrc.json next to manifest.json:
+   { "extends": ["./node_modules/obsidian-policy/recommended.json"] }
+   If .oxlintrc.json exists, add that path to "extends" and keep the rest.
+   If the config is an oxlint.config.* file, add "obsidian-policy" to
+   jsPlugins and spread its exported `recommended` map into rules.
+   If jsPlugins loads eslint-plugin-obsidianmd, replace that entry and tell
+   me about any obsidianmd/* rules obsidian-policy does not have.
+3. Add a "lint:obsidian" script to package.json that runs oxlint on the
+   source folder, then run it.
+4. Fix every obsidianmd/* report in the source. Do not turn rules off, add
+   disable comments, or raise minAppVersion to silence a report.
+   Before you use a replacement API, check that it exists in the
+   minAppVersion set in manifest.json. If it doesn't, stop and ask me.
+   Ask me before you rename a command ID or a saved setting, because users
+   have hotkeys and data that depend on them.
+5. Rerun the lint script, then the repo's type check, tests and build.
+
+Finish with a list of each rule that reported, what you changed, and
+anything I should test by hand in Obsidian.
+```
+
+## Configure
+
+### Change or pick rules
+
+Entries in your own `rules` block override the preset.
 
 ```json
 {
   "extends": ["./node_modules/obsidian-policy/recommended.json"],
   "rules": {
-    "obsidianmd/prefer-window-timers": "warn"
+    "obsidianmd/prefer-window-timers": "warn",
+    "obsidianmd/vault/iterate": "off"
   }
 }
 ```
 
-Run `pnpm exec oxlint src` from the plugin root, or lint multiple plugin directories from a monorepo root. To select a subset of rules, use `"jsPlugins": ["obsidian-policy/oxlint"]` and list the rules explicitly.
+To run only a few rules, load the plugin yourself and list them.
 
-Both `obsidian-policy` and `obsidian-policy/oxlint` export the same default plugin. Load it once. If you already use `eslint-plugin-obsidianmd`, replace its `jsPlugins` entry and keep the supported `obsidianmd/*` rule IDs. Check for other rules before removing the old package.
+```json
+{
+  "jsPlugins": ["obsidian-policy/oxlint"],
+  "rules": {
+    "obsidianmd/detach-leaves": "error",
+    "obsidianmd/hardcoded-config-path": "error"
+  }
+}
+```
 
-A JavaScript config can import the `recommended` rule map. It enables all nineteen rules at error severity.
+`obsidian-policy` and `obsidian-policy/oxlint` export the same plugin, so load only one. If you already load `eslint-plugin-obsidianmd` in Oxlint, replace its `jsPlugins` entry. That plugin has rules this package doesn't include, so check your config before you uninstall it.
+
+### Use a TypeScript or JavaScript config
+
+The package exports the preset's rules as `recommended`. On Node 22.18 or later, save this as `oxlint.config.mts` and Oxlint finds it by itself. Don't keep an `.oxlintrc.json` in the same folder.
 
 ```js
 import { recommended } from "obsidian-policy";
@@ -38,11 +132,20 @@ export default {
 };
 ```
 
-## Options
+On an older Node version, name the file `oxlint.config.mjs` and pass it with `npx oxlint -c oxlint.config.mjs src`.
 
-For each file, the rules look for the nearest `manifest.json` starting in the file's directory and moving up to the filesystem root. Virtual files start in Oxlint's working directory.
+### Set the plugin name and app version
 
-Use `settings.obsidian` in `.oxlintrc.json` to share overrides across rules. Each field is optional. Set `manifestPath` to select a specific manifest, relative to Oxlint's working directory or absolute. Shared `pluginName` and `minAppVersion` values override the manifest. Individual rule options take precedence over shared settings.
+Four rules read the nearest `manifest.json`, starting in the linted file's folder and moving up. In a monorepo, each plugin uses its own manifest.
+
+| Rule                                            | Reads           | Without a usable value |
+| ----------------------------------------------- | --------------- | ---------------------- |
+| `commands/no-plugin-name-in-command-name`       | `name`          | Reports nothing        |
+| `settings-tab/no-problematic-settings-headings` | `name`          | Skips the name check   |
+| `prefer-file-manager-trash-file`                | `minAppVersion` | Stays on               |
+| `prefer-get-language`                           | `minAppVersion` | Stays on               |
+
+To override the manifest for all four, use `settings.obsidian`. Every field is optional, and `manifestPath` is relative to the folder you run Oxlint from.
 
 ```json
 {
@@ -56,278 +159,102 @@ Use `settings.obsidian` in `.oxlintrc.json` to share overrides across rules. Eac
 }
 ```
 
-The command name and problematic settings heading rules use the manifest's `name`. To override it per rule, add these entries to `rules` in the Oxlint config.
+A rule's own option wins over the shared setting. The first two rules accept `pluginName`, and the other two accept `minAppVersion`. An empty `pluginName` turns name matching off. The remaining 15 rules take no options.
 
 ```json
 {
-  "obsidianmd/commands/no-plugin-name-in-command-name": ["error", { "pluginName": "Field Notes" }],
-  "obsidianmd/settings-tab/no-problematic-settings-headings": [
-    "error",
-    { "pluginName": "Field Notes" }
-  ]
+  "rules": {
+    "obsidianmd/commands/no-plugin-name-in-command-name": [
+      "error",
+      { "pluginName": "Field Notes" }
+    ],
+    "obsidianmd/prefer-get-language": ["error", { "minAppVersion": "1.8.7" }]
+  }
 }
 ```
-
-An empty override disables name matching. A missing or malformed manifest also skips name matching. The other heading checks still run.
-
-The `prefer-file-manager-trash-file` (`1.6.6`) and `prefer-get-language` (`1.8.7`) rules read `minAppVersion` from `manifest.json` and skip reporting when the target version predates the API. Use `minAppVersion` on either rule to override it.
-
-```json
-{
-  "obsidianmd/prefer-file-manager-trash-file": ["error", { "minAppVersion": "1.6.6" }],
-  "obsidianmd/prefer-get-language": ["error", { "minAppVersion": "1.8.7" }]
-}
-```
-
-If `minAppVersion` is omitted or not a readable version string, both rules stay active. The remaining fifteen rules take no options.
 
 ## Rules
 
-### `obsidianmd/commands/no-default-hotkeys`
+Add the `obsidianmd/` prefix when you use these names in a config.
 
-Default hotkeys can conflict with Obsidian defaults or bindings the user already chose. The rule flags non-empty `hotkeys` properties in inline `addCommand` objects and allows empty arrays such as `hotkeys: []`.
+### Commands and settings
 
-```ts
-// Invalid
-this.addCommand({ id: "capture", name: "Capture", hotkeys: [{ modifiers: ["Mod"], key: "k" }] });
-// Valid
-this.addCommand({ id: "capture", name: "Capture" });
+| Rule                                            | Reports                                                                                | Do this instead                                             |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `commands/no-default-hotkeys`                   | A non-empty `hotkeys` array in `addCommand`                                            | Let users choose their own hotkeys                          |
+| `commands/no-plugin-name-in-command-name`       | `name: "Field Notes: Capture"`                                                         | `name: "Capture"`, since Obsidian shows the plugin name     |
+| `settings-tab/no-manual-html-headings`          | `createEl("h1")` to `createEl("h6")` in a settings tab                                 | `setName("Accounts").setHeading()` on a new `Setting`       |
+| `settings-tab/no-problematic-settings-headings` | Headings such as "Display options", or a first heading of "General" or the plugin name | Name the section for its content, or drop the first heading |
+
+### Windows, DOM and styles
+
+| Rule                          | Reports                                              | Do this instead            |
+| ----------------------------- | ---------------------------------------------------- | -------------------------- |
+| `no-forbidden-elements`       | Creating `<style>` or `<link>` elements              | Put CSS in `styles.css`    |
+| `no-global-this`              | `globalThis` and `global`                            | `window` or `activeWindow` |
+| `no-static-styles-assignment` | `el.style.color = "red"` and similar static styles   | Add a CSS class            |
+| `prefer-active-doc`           | `document` in UI that can open in a popout window    | `activeDocument`           |
+| `prefer-window-timers`        | `setTimeout(...)` and `activeWindow.setTimeout(...)` | `window.setTimeout(...)`   |
+
+### Lifecycle and platform
+
+| Rule                  | Reports                                                                                                   | Do this instead                    |
+| --------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `detach-leaves`       | `detachLeavesOfType` in `onunload`                                                                        | Leave the user's pane layout alone |
+| `platform`            | `navigator.userAgent` and `navigator.platform`                                                            | `Platform` from `obsidian`         |
+| `prefer-get-language` | The `language` key in `localStorage`, or `i18next-browser-languagedetector`, for Obsidian 1.8.7 and later | `getLanguage()` from `obsidian`    |
+
+### Vault and data
+
+| Rule                             | Reports                                                              | Do this instead                             |
+| -------------------------------- | -------------------------------------------------------------------- | ------------------------------------------- |
+| `hardcoded-config-path`          | `.obsidian` in a path                                                | `this.app.vault.configDir`                  |
+| `no-tfile-tfolder-cast`          | `as TFile` and `as TFolder`                                          | Check with `instanceof`                     |
+| `object-assign`                  | `Object.assign(DEFAULT_SETTINGS, data)`, which changes your defaults | `Object.assign({}, DEFAULT_SETTINGS, data)` |
+| `prefer-file-manager-trash-file` | `vault.trash()` and `vault.delete()`, for Obsidian 1.6.6 and later   | `app.fileManager.trashFile(file)`           |
+| `vault/iterate`                  | `vault.getFiles().find(...)` that only compares paths                | `vault.getFileByPath(path)`                 |
+
+### Sample plugin leftovers
+
+| Rule             | Reports                                                                           | Do this instead    |
+| ---------------- | --------------------------------------------------------------------------------- | ------------------ |
+| `no-sample-code` | The template's `setInterval` and click listener                                   | Remove them        |
+| `sample-names`   | `MyPlugin`, `MyPluginSettings`, `SampleSettingTab`, `SampleModal` and `mySetting` | Use your own names |
+
+<details>
+<summary>See what the rules allow</summary>
+
+- **`commands/no-default-hotkeys`:** an empty `hotkeys: []`.
+- **`commands/no-plugin-name-in-command-name`:** a leading word used as a verb, such as "Zoom in" for a plugin named Zoom.
+- **`detach-leaves`:** detaching leaves from an explicit close action.
+- **`hardcoded-config-path`:** names such as `.obsidianrc`, `.obsidian.vimrc` and `publish.obsidian.md`.
+- **`no-forbidden-elements`:** elements that stay inside a shadow root or an iframe document.
+- **`no-global-this`:** type references and direct `typeof` checks.
+- **`no-static-styles-assignment`:** dynamic values, clearing a style, and CSS custom properties set through `setCssProps` or `setCssStyles`.
+- **`no-tfile-tfolder-cast`:** `TFile | TFolder`, empty initializers such as `[] as TFile[]`, and `find`, `findLast` or `filter` callbacks that check `instanceof`.
+- **`platform`:** `navigator.userAgentData.platform` and `process.platform`.
+- **`prefer-active-doc`:** main-window controls such as the status bar, and code that handles each window's document.
+- **`prefer-file-manager-trash-file`:** a dynamic trash destination, and branches that offer several ways to delete.
+- **`prefer-window-timers`:** animation frames on `activeWindow`, and timer functions you define or import.
+- **`settings-tab/no-problematic-settings-headings`:** action names such as "Export settings".
+
+</details>
+
+## Limits
+
+The rules read syntax and scope within one file. They don't follow imported base classes or infer types across files, so they can miss a problem or report code that is already safe.
+
+obsidian-policy only reports. It has no automatic fixes, and it doesn't check CSS or validate `manifest.json`. A clean run doesn't guarantee that your plugin passes review.
+
+## Contributing and license
+
+Report bugs and false positives in [GitHub issues](https://github.com/chhoumann/obsidian-policy/issues). Before you open a pull request, run the full check, which covers formatting, lint, types, tests and the build.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run release:check
 ```
 
-### `obsidianmd/commands/no-plugin-name-in-command-name`
+obsidian-policy is [MIT-licensed](LICENSE). The rules and fixtures are adapted from [Obsidian's ESLint plugin](https://github.com/obsidianmd/eslint-plugin/tree/0.6.0) ([LICENSE-Obsidian](LICENSE-Obsidian)) and the [Oxlint rules in NoteTweet](https://github.com/chhoumann/notetweet_obsidian/pull/109). See [CHANGELOG.md](CHANGELOG.md) for changes.
 
-Obsidian already shows the plugin name next to each command. For a plugin named Field Notes, the rule checks string literals in inline command objects. It ignores case and repeated spaces and allows a leading word used as a verb, such as “Zoom in” for a plugin named Zoom.
-
-```ts
-// Invalid
-this.addCommand({ id: "capture", name: "Field Notes: Capture", callback: capture });
-// Valid
-this.addCommand({ id: "capture", name: "Capture", callback: capture });
-```
-
-### `obsidianmd/detach-leaves`
-
-Detaching leaves during unload loses the user's pane layout. The rule checks direct statements in `onunload` on classes derived from Obsidian's imported `Plugin`, including local subclasses. An explicit close action can detach leaves.
-
-```ts
-import { Plugin } from "obsidian";
-
-class Notes extends Plugin {
-  // Invalid
-  onunload() {
-    this.app.workspace.detachLeavesOfType("notes");
-  }
-  // Valid
-  closeNotes() {
-    this.app.workspace.detachLeavesOfType("notes");
-  }
-}
-```
-
-### `obsidianmd/hardcoded-config-path`
-
-Users can rename Obsidian's configuration folder. The rule flags `.obsidian` path segments in string and template literals while ignoring unrelated names such as `.obsidianrc`, `.obsidian-cache`, `.obsidian.vimrc` and `publish.obsidian.md`.
-
-```ts
-// Invalid
-const path = ".obsidian/plugins/notes/data.json";
-// Valid
-const path = `${this.app.vault.configDir}/plugins/notes/data.json`;
-```
-
-### `obsidianmd/no-forbidden-elements`
-
-Ship plugin CSS in `styles.css` so Obsidian manages loading and themes can override it. The rule flags creating `<style>` or `<link>` elements through `createElement` on a document, `.createEl`, or global `createEl`. Elements scoped strictly to a shadow root or an iframe document are allowed.
-
-```ts
-// Invalid
-activeDocument.createElement("style");
-this.containerEl.createEl("link");
-// Valid
-const shadow = host.attachShadow({ mode: "open" });
-shadow.createEl("style", { text: css });
-```
-
-### `obsidianmd/no-global-this`
-
-Use the main or focused window for browser APIs. The rule reports runtime references to unshadowed `globalThis` and `global`. It allows type references and direct `typeof` checks.
-
-```ts
-// Invalid
-globalThis.focus();
-// Valid
-activeWindow.focus();
-```
-
-### `obsidianmd/no-sample-code`
-
-Remove leftover sample listeners from the Obsidian plugin template. The rule flags the template's `this.registerInterval(window.setInterval(() => console.log("setInterval"), ...))` and `this.registerDomEvent(document | activeDocument, "click", ...)` calls whose body only runs the template's `console.log("click", ...)` or `new Notice("Click")`.
-
-```ts
-// Invalid
-this.registerInterval(window.setInterval(() => console.log("setInterval"), 5 * 60 * 1000));
-// Valid
-this.registerInterval(window.setInterval(() => this.sync(), 5 * 60 * 1000));
-```
-
-### `obsidianmd/no-static-styles-assignment`
-
-Put static styles in CSS so themes can override them. The rule checks style assignments, `style.setProperty`, `setAttribute("style", ...)`, `setCssProps` and `setCssStyles`. It allows dynamic values, clearing a style, and CSS custom properties set through helpers.
-
-```ts
-// Invalid
-el.style.color = "red";
-// Valid
-el.addClass("warning");
-el.setCssProps({ "--progress": progress });
-```
-
-### `obsidianmd/no-tfile-tfolder-cast`
-
-Narrow `TAbstractFile` with `instanceof` instead of asserting `TFile` or `TFolder`. The rule checks `as` and angle-bracket assertions targeting `TFile`, `TFolder`, nullable unions, and arrays. It allows `TFile | TFolder`, empty initializers (`null as TFile | null`, `[] as TFile[]`), and `find` / `findLast` / `filter` callbacks that already check `instanceof`.
-
-```ts
-// Invalid
-const file = this.app.vault.getAbstractFileByPath(path) as TFile;
-// Valid
-const entry = this.app.vault.getAbstractFileByPath(path);
-if (entry instanceof TFile) {
-  /* ... */
-}
-```
-
-### `obsidianmd/object-assign`
-
-Passing a shared defaults object as the first argument to two-argument `Object.assign` mutates those defaults in place. The rule flags two-argument `Object.assign(target, source)` calls when `target` is a non-local `default*` object and `source` is not an object literal, ignoring `.default`, `.defaultView`, and fresh objects created inside the same function.
-
-```ts
-// Invalid
-this.settings = Object.assign(DEFAULT_SETTINGS, await this.loadData());
-// Valid
-this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
-```
-
-### `obsidianmd/platform`
-
-Use Obsidian's `Platform` API instead of sniffing `navigator.userAgent` or `navigator.platform` (or `window.navigator.*`). Other objects such as `navigator.userAgentData.platform` and `process.platform` are not flagged.
-
-```ts
-// Invalid
-const isMac = navigator.platform.includes("Mac");
-// Valid
-import { Platform } from "obsidian";
-const isMac = Platform.isMacOS;
-```
-
-### `obsidianmd/prefer-active-doc`
-
-Use the focused document for UI that can appear in popout windows. For persistent changes to the body, head or document element, update each window and undo the change on cleanup. The rule recognizes main-window controls such as the status bar, main-window event callbacks, and explicit multi-document handling.
-
-```ts
-// Invalid
-document.createElement("a");
-// Valid
-activeDocument.createElement("a");
-```
-
-### `obsidianmd/prefer-file-manager-trash-file`
-
-Use `app.fileManager.trashFile(file)` so file deletion respects the user's Obsidian trash preference. On plugins targeting Obsidian `1.6.6` or newer, the rule flags `.trash()` and `.delete()` on `vault`, `*.vault`, locally annotated `Vault` bindings, and local aliases of `*.vault`. It allows dynamic destination flags (`vault.trash(file, settings.useSystemTrash)`) and conditional/switch blocks that offer multiple deletion modes.
-
-```ts
-// Invalid
-await this.app.vault.trash(file, true);
-// Valid
-await this.app.fileManager.trashFile(file);
-```
-
-### `obsidianmd/prefer-get-language`
-
-On plugins targeting Obsidian `1.8.7` or newer, use `getLanguage()` from `"obsidian"` instead of reading `localStorage.getItem("language")` (or `window.localStorage` / `activeWindow.localStorage`) or importing `i18next-browser-languagedetector`.
-
-```ts
-// Invalid
-const lang = localStorage.getItem("language");
-// Valid
-import { getLanguage } from "obsidian";
-const lang = getLanguage();
-```
-
-### `obsidianmd/prefer-window-timers`
-
-Use `window` for starting and clearing timers. Bare animation frame calls also need a window. Animation frames may target `activeWindow`. Locally defined and imported timer functions are allowed.
-
-```ts
-// Invalid
-setTimeout(refresh, 100);
-activeWindow.clearInterval(id);
-// Valid
-window.setTimeout(refresh, 100);
-window.clearInterval(id);
-```
-
-### `obsidianmd/sample-names`
-
-Rename placeholder declarations copied from the Obsidian sample plugin. The rule flags classes, interfaces, and type aliases named `MyPlugin`, `MyPluginSettings`, `SampleSettingTab`, or `SampleModal`, as well as `mySetting` property signatures.
-
-```ts
-// Invalid
-export default class MyPlugin extends Plugin {}
-interface MyPluginSettings {
-  mySetting: string;
-}
-// Valid
-export default class NotesPlugin extends Plugin {}
-interface NotesSettings {
-  folder: string;
-}
-```
-
-### `obsidianmd/settings-tab/no-manual-html-headings`
-
-Use Obsidian's heading style for sections. In a class extending `PluginSettingTab` (including aliases, namespace imports and local subclasses), the rule checks `createEl("h1")` through `createEl("h6")` on the tab container, its local aliases, and a `containerEl` parameter.
-
-```ts
-class Tab extends PluginSettingTab {
-  display() {
-    // Invalid
-    this.containerEl.createEl("h2", { text: "Accounts" });
-    // Valid
-    new Setting(this.containerEl).setName("Accounts").setHeading();
-  }
-}
-```
-
-### `obsidianmd/settings-tab/no-problematic-settings-headings`
-
-Name each section for its content. A redundant “settings” or “options” is flagged, while “Export settings” describes an action. At the top of `display()`, omit a heading that simply says “General” or repeats the plugin name. The last literal `setName` in a `new Setting` chain determines the heading, before or after `setHeading`.
-
-```ts
-class Tab extends PluginSettingTab {
-  display() {
-    // Invalid
-    new Setting(this.containerEl).setName("Display options").setHeading();
-    // Valid
-    new Setting(this.containerEl).setHeading().setName("Appearance");
-  }
-}
-```
-
-### `obsidianmd/vault/iterate`
-
-Avoid scanning `vault.getFiles()` to look up a single file by its exact path. The rule flags `<vault>.getFiles().find(...)` predicates that only compare `file.path` (or `file?.path`, or a destructured `{ path }`) with a value independent of the file.
-
-```ts
-// Invalid
-const file = this.app.vault.getFiles().find((f) => f.path === targetPath);
-// Valid
-const file = this.app.vault.getFileByPath(targetPath);
-```
-
-## Scope and verification
-
-These checks use syntax and lexical scope. They cannot follow imported base classes, infer types across files (for example, distinguishing an already-narrowed `TFile` from a `TAbstractFile` without a local guard, or tracing a `Vault` passed through an untyped helper), or tell a non-DOM `style` field from a DOM style by type. They report diagnostics only. CSS, manifest validation, automatic fixes and editor suggestions are outside the package's scope.
-
-Run `pnpm install --frozen-lockfile` and `pnpm run release:check` to check formatting, lint, typecheck, run the Oxlint fixtures and build the package. CI also installs the tarball in a standalone project and checks both entry points, the JSON preset and shared settings.
-
-The rules and fixtures are adapted from [Obsidian's MIT-licensed plugin](https://github.com/obsidianmd/eslint-plugin/tree/0.6.0) and the [native Oxlint implementation in NoteTweet](https://github.com/chhoumann/notetweet_obsidian/pull/109). See [LICENSE](LICENSE) and [LICENSE-Obsidian](LICENSE-Obsidian).
+obsidian-policy is an independent project, not affiliated with or endorsed by Obsidian.

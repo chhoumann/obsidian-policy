@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="580" height="508" viewBox="0 0 580 508">
+  <title>oxlint reports review problems before you submit</title>
+  <desc>Running oxlint on src underlines four lines and names the rule for each: detach-leaves, no-forbidden-elements, platform and settings-tab/no-manual-html-headings. Fix them, then submit for review.</desc>
+  <style>.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;white-space:pre}</style>
+  <g font-family="Inter, Arial, sans-serif" font-size="19">
+  <text x="24" y="44" font-size="25" font-weight="600" fill="#15191F">oxlint src</text>
+  <text x="556" y="44" text-anchor="end" fill="#515C66">before review</text>
+  <path d="M24 70H556" stroke="#D5DADF" stroke-width="1.5"/>
+  <text x="24" y="101" fill="#515C66">Lifecycle</text>
+  <text x="148" y="100" class="m" textLength="307.8" fill="#15191F">detachLeavesOfType("notes")</text>
+  <path d="M148 110q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0q2.96 -5 5.92 0t5.92 0" fill="none" stroke="#B93C0A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="148" y="137" fill="#B93C0A" font-weight="600">detach-leaves</text>
+  <path d="M24 156H556" stroke="#D5DADF" stroke-width="1.5"/>
+  <text x="24" y="187" fill="#515C66">DOM</text>
+  <text x="148" y="186" class="m" textLength="330.6" fill="#15191F">containerEl.createEl("style")</text>
+  <path d="M284.8 196q3.03 -5 6.06 0t6.06 0q3.03 -5 6.06 0t6.06 0q3.03 -5 6.06 0t6.06 0q3.03 -5 6.06 0t6.06 0q3.03 -5 6.06 0t6.06 0q3.03 -5 6.06 0t6.06 0q3.03 -5 6.06 0t6.06 0q3.03 -5 6.06 0t6.06 0q3.03 -5 6.06 0t6.06 0q3.03 -5 6.06 0t6.06 0q3.03 -5 6.06 0t6.06 0q3.03 -5 6.06 0t6.06 0q3.03 -5 6.06 0t6.06 0q3.03 -5 6.06 0t6.06 0q3.03 -5 6.06 0t6.06 0q3.03 -5 6.06 0t6.06 0" fill="none" stroke="#B93C0A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="148" y="223" fill="#B93C0A" font-weight="600">no-forbidden-elements</text>
+  <path d="M24 242H556" stroke="#D5DADF" stroke-width="1.5"/>
+  <text x="24" y="273" fill="#515C66">Platform</text>
+  <text x="148" y="272" class="m" textLength="205.2" fill="#15191F">navigator.platform</text>
+  <path d="M148 282q3.02 -5 6.04 0t6.04 0q3.02 -5 6.04 0t6.04 0q3.02 -5 6.04 0t6.04 0q3.02 -5 6.04 0t6.04 0q3.02 -5 6.04 0t6.04 0q3.02 -5 6.04 0t6.04 0q3.02 -5 6.04 0t6.04 0q3.02 -5 6.04 0t6.04 0q3.02 -5 6.04 0t6.04 0q3.02 -5 6.04 0t6.04 0q3.02 -5 6.04 0t6.04 0q3.02 -5 6.04 0t6.04 0q3.02 -5 6.04 0t6.04 0q3.02 -5 6.04 0t6.04 0q3.02 -5 6.04 0t6.04 0q3.02 -5 6.04 0t6.04 0q3.02 -5 6.04 0t6.04 0" fill="none" stroke="#B93C0A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="148" y="309" fill="#B93C0A" font-weight="600">platform</text>
+  <path d="M24 328H556" stroke="#D5DADF" stroke-width="1.5"/>
+  <text x="24" y="359" fill="#515C66">Settings</text>
+  <text x="148" y="358" class="m" textLength="296.4" fill="#15191F">containerEl.createEl("h2")</text>
+  <path d="M284.8 368q3.07 -5 6.14 0t6.14 0q3.07 -5 6.14 0t6.14 0q3.07 -5 6.14 0t6.14 0q3.07 -5 6.14 0t6.14 0q3.07 -5 6.14 0t6.14 0q3.07 -5 6.14 0t6.14 0q3.07 -5 6.14 0t6.14 0q3.07 -5 6.14 0t6.14 0q3.07 -5 6.14 0t6.14 0q3.07 -5 6.14 0t6.14 0q3.07 -5 6.14 0t6.14 0q3.07 -5 6.14 0t6.14 0q3.07 -5 6.14 0t6.14 0" fill="none" stroke="#B93C0A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="148" y="395" fill="#B93C0A" font-weight="600">settings-tab/no-manual-html-headings</text>
+  <path d="M24 414H556" stroke="#D5DADF" stroke-width="1.5"/>
+  <path d="M290 428V452m-7 -7 7 7 7 -7" fill="none" stroke="#515C66" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="290" y="484" text-anchor="middle" font-size="23" font-weight="600" fill="#15191F">Fix, rerun, submit</text>
+  </g>
+</svg>
