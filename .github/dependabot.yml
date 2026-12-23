@@ -7,11 +7,13 @@ updates:
     cooldown:
       default-days: 7
     ignore:
-      # Update Vite+, its Vite alias and Vitest together.
+      # Match the Vite alias, Vitest and both Oxlint packages to Vite+'s exact pins.
       - dependency-name: vite-plus
       - dependency-name: vite
       - dependency-name: "@voidzero-dev/vite-plus-core"
       - dependency-name: vitest
+      - dependency-name: oxlint
+      - dependency-name: "@oxlint/plugins"
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
     groups:
