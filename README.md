@@ -28,7 +28,7 @@ pnpm add -D obsidian-policy oxlint
 bun add -d obsidian-policy oxlint
 ```
 
-You need Node 20.19 or later in the 20.x series, or Node 22.12 or later. The rules are tested against Oxlint 1.97.0.
+You need Node 20.19 or later in the 20.x series, or Node 22.12 or later. CI tests the rules with the Oxlint version pinned in [package.json](./package.json).
 
 ## Lint your plugin
 
