@@ -4,6 +4,10 @@ export default defineConfig({
   staged: {
     "*": "vp check --fix",
   },
+  // Changesets writes this file, and its output does not always match the formatter.
+  fmt: {
+    ignorePatterns: ["CHANGELOG.md"],
+  },
   pack: {
     clean: true,
     dts: {
