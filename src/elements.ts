@@ -27,7 +27,7 @@ function isFrameWindowDocument(node: ESTree.MemberExpression) {
   return object.type === "MemberExpression" && methodName(object) === "contentWindow";
 }
 
-function isDocument(context: Context, node: Node) {
+export function isDocument(context: Context, node: Node) {
   node = unwrapAssertion(node);
   if (node.type === "Identifier")
     return isGlobalIdentifier(context, node, "document", "activeDocument");

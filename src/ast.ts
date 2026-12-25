@@ -1,4 +1,4 @@
-import type { Context, ESTree, Reference, Scope } from "@oxlint/plugins";
+import type { Context, ESTree, Reference, Scope, Variable } from "@oxlint/plugins";
 
 export type Node = ESTree.Node;
 
@@ -7,6 +7,18 @@ export function binding(context: Context, id: Extract<Node, { type: "Identifier"
     const variable = scope.set.get(id.name);
     if (variable) return variable;
   }
+}
+
+/** The value of a variable that is initialized once and never reassigned. */
+export function initializer(variable: Variable | undefined) {
+  const def = variable?.defs.length === 1 ? variable.defs[0]! : undefined;
+  if (
+    def?.node.type !== "VariableDeclarator" ||
+    def.node.id !== def.name ||
+    variable!.references.some((ref) => ref.isWrite() && !ref.init)
+  )
+    return;
+  return def.node.init ?? undefined;
 }
 
 export function stringValue(node: Node | null | undefined) {

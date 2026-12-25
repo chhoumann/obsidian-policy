@@ -23,6 +23,12 @@ class Notes extends Plugin {
     const configPath = \`\${this.app.vault.configDir}/plugins/notes\`;
     const merged = Object.assign({}, DEFAULT_SETTINGS, { configPath, lang: getLanguage() });
     void merged;
+    const hotkeys = [];
+    this.addCommand({ id: "open-sample", name: "Sample Notes gallery", hotkeys });
+    const chart = { style: { theme: "" }, setAttribute() {}, setCssProps() {} };
+    chart.style.theme = "compact";
+    chart.setAttribute("style", "compact");
+    chart.setCssProps({ theme: "compact" });
   }
 }
 class Tab extends PluginSettingTab {

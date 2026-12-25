@@ -41,7 +41,7 @@ describe("upstream parity for v0.2.0 rules", () => {
       },
       {
         code: 'this.addCommand({ id: "a", name: "A", "hotkeys": defaultHotkeys });',
-        expected: [msg],
+        expected: [],
       },
     ]);
   });

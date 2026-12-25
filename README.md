@@ -224,13 +224,13 @@ Add the `obsidianmd/` prefix when you use these names in a config.
 <details>
 <summary>See what the rules allow</summary>
 
-- **`commands/no-default-hotkeys`:** an empty `hotkeys: []`.
-- **`commands/no-plugin-name-in-command-name`:** a leading word used as a verb, such as "Zoom in" for a plugin named Zoom.
+- **`commands/no-default-hotkeys`:** an empty `hotkeys: []`, and imported or computed values that the rule cannot resolve in the file.
+- **`commands/no-plugin-name-in-command-name`:** the plugin name without label punctuation, such as "Zoom in" or "Fit Sync", and the name anywhere after the start.
 - **`detach-leaves`:** detaching leaves from an explicit close action.
 - **`hardcoded-config-path`:** names such as `.obsidianrc`, `.obsidian.vimrc` and `publish.obsidian.md`.
 - **`no-forbidden-elements`:** elements that stay inside a shadow root or an iframe document.
 - **`no-global-this`:** type references and direct `typeof` checks.
-- **`no-static-styles-assignment`:** dynamic values, clearing a style, and CSS custom properties set through `setCssProps` or `setCssStyles`.
+- **`no-static-styles-assignment`:** dynamic values, clearing a style, and CSS custom properties set through `setCssProps` or `setCssStyles`. It also skips receivers that nothing in the file identifies as a DOM element. The rule looks at DOM types, element-creating calls and Obsidian's `el` and `*El` names.
 - **`no-tfile-tfolder-cast`:** `TFile | TFolder`, empty initializers such as `[] as TFile[]`, and `find`, `findLast` or `filter` callbacks that check `instanceof`.
 - **`platform`:** `navigator.userAgentData.platform` and `process.platform`.
 - **`prefer-active-doc`:** main-window controls such as the status bar, and code that handles each window's document.

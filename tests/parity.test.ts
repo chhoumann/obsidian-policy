@@ -19,7 +19,7 @@ type Report = [
   column: number,
 ];
 
-it("matches 962 upstream diagnostics and the three recovered headings on 914 inputs", () => {
+it("matches 932 expected diagnostics on 914 upstream inputs", () => {
   const inputs = cases<Input & { reports: Report[] }>("review");
   const rules = [
     "commands/no-plugin-name-in-command-name",
@@ -41,7 +41,7 @@ it("matches 962 upstream diagnostics and the three recovered headings on 914 inp
     ]),
   );
   expect(inputs).toHaveLength(914);
-  expect(expected).toHaveLength(965);
+  expect(expected).toHaveLength(932);
   expect(
     diagnostics
       .map(({ filename, code, message, severity, labels }) => [
