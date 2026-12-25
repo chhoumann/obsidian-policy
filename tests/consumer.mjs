@@ -33,8 +33,7 @@ class Notes extends Plugin {
 }
 class Tab extends PluginSettingTab {
   display() {
-    new Setting(this.containerEl).setName("General").setHeading();
-    new Setting(this.containerEl).setName("Display options").setHeading();
+    new Setting(this.containerEl).setName("Accounts").setHeading();
   }
 }`;
 const invalid = `import { Plugin, PluginSettingTab } from "obsidian";
@@ -81,6 +80,7 @@ const violations = [
   "14 obsidianmd(object-assign)",
   "15 obsidianmd(no-sample-code)",
   "18 obsidianmd(detach-leaves)",
+  "22 obsidianmd(settings-tab/no-problematic-settings-headings)",
   "23 obsidianmd(settings-tab/no-manual-html-headings)",
 ];
 

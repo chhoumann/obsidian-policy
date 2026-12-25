@@ -40,7 +40,8 @@ export function lint(
             rules.flatMap<[string, unknown]>((rule) => {
               if (
                 pluginName !== undefined &&
-                rule === "obsidianmd/commands/no-plugin-name-in-command-name"
+                (rule.startsWith("obsidianmd/commands/no-plugin-name") ||
+                  rule.endsWith("/no-problematic-settings-headings"))
               ) {
                 return [[rule, ["error", { pluginName }]]];
               }

@@ -119,7 +119,7 @@ function tabContainer(context: Context, node: Node | undefined | null) {
   );
 }
 
-function isContainer(context: Context, node: Node) {
+export function isContainer(context: Context, node: Node) {
   while (node.type === "TSNonNullExpression") node = node.expression;
   if (tabContainer(context, node)) return true;
   if (node.type !== "Identifier") return false;
@@ -141,7 +141,7 @@ function isContainer(context: Context, node: Node) {
   );
 }
 
-function inSettingsTab(context: Context, node: Node) {
+export function inSettingsTab(context: Context, node: Node) {
   for (let current = node.parent; current; current = current.parent) {
     if (current.type === "ClassDeclaration" || current.type === "ClassExpression")
       return extendsObsidianClass(context, current, "PluginSettingTab");

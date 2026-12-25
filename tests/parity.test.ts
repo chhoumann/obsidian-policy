@@ -55,3 +55,19 @@ it("matches 932 expected diagnostics on 914 upstream inputs", () => {
       .sort(),
   ).toEqual(expected.map((row) => JSON.stringify(row)).sort());
 });
+
+it("checks all 58 upstream settings heading examples", () => {
+  const inputs = cases<{ code: string; pluginName?: string; messages: string[] }>("headings").map(
+    (input, i) => ({ ...input, filename: `tab-${i}.ts` }),
+  );
+  const rule = "settings-tab/no-problematic-settings-headings";
+  const diagnostics = lint(inputs, ["obsidianmd/" + rule], '{"name":"Sample Plugin"}');
+  const expected = inputs.flatMap(({ filename, messages }) =>
+    messages.map((message) => `${filename}: obsidianmd(${rule}) ${message}`),
+  );
+  expect(inputs).toHaveLength(58);
+  expect(expected).toHaveLength(45);
+  expect(
+    diagnostics.map(({ filename, code, message }) => `${filename}: ${code} ${message}`).sort(),
+  ).toEqual(expected.sort());
+});

@@ -386,6 +386,16 @@ const rules = {
       "vault.getFiles().find(function (this: void, file: TFile) { return target == file.path; });",
     ],
   },
+  "settings-tab/no-problematic-settings-headings": {
+    valid: [
+      'class Tab extends PluginSettingTab { display() { new Setting(el).setName("Import settings").setHeading(); } }',
+      'class Tab extends PluginSettingTab { display() { new Setting(el).setHeading().setName("Accounts"); } }',
+    ],
+    invalid: [
+      'class Tab extends PluginSettingTab { display() { new Setting(el).setHeading().setName("NoteTweet"); } }',
+      'class Tab extends PluginSettingTab { display() { new Setting(el).setName("Display options").setHeading(); } }',
+    ],
+  },
 } satisfies Record<RuleName, { valid: string[]; invalid: string[] }>;
 
 it("enables every registered rule at error severity in the JSON preset", () => {
@@ -519,16 +529,10 @@ it("follows aliased and namespaced Obsidian setting tabs and rejects unrelated c
       .map((d) => [d.filename, d.code]),
   ).toEqual([
     ["alias.ts", "obsidianmd(settings-tab/no-manual-html-headings)"],
+    ["alias.ts", "obsidianmd(settings-tab/no-problematic-settings-headings)"],
     ["namespace.ts", "obsidianmd(settings-tab/no-manual-html-headings)"],
+    ["namespace.ts", "obsidianmd(settings-tab/no-problematic-settings-headings)"],
   ]);
-});
-
-it("accepts any wording in settings headings", () => {
-  const code = ["General", "Settings", "Display options", "NoteTweet"]
-    .map((name) => `new Setting(this.containerEl).setName("${name}").setHeading();`)
-    .join("\n");
-  const tab = `class Tab extends PluginSettingTab { display() { ${code} } }`;
-  expect(lint([{ filename: "tab.ts", code: tab }], all, '{"name":"NoteTweet"}')).toEqual([]);
 });
 
 it("recognizes runtime globals through ambient declarations and type-only names", () => {
@@ -619,6 +623,7 @@ it("uses the nearest plugin name and minAppVersion when linting from a monorepo 
   );
   expect(locations(result)).toEqual([
     [nested.filename, 1, "obsidianmd(commands/no-plugin-name-in-command-name)"],
+    [nested.filename, 5, "obsidianmd(settings-tab/no-problematic-settings-headings)"],
     [nested.filename, 7, "obsidianmd(prefer-file-manager-trash-file)"],
     ["packages/other/main.ts", 3, "obsidianmd(commands/no-plugin-name-in-command-name)"],
   ]);
