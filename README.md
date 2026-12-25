@@ -6,7 +6,7 @@
   </picture>
 </h1>
 
-obsidian-policy is an [Oxlint](https://oxc.rs/docs/guide/usage/linter.html) plugin with 19 rules for problems that come up in Obsidian community plugin review. Run it while you work and fix them before you submit.
+obsidian-policy is an [Oxlint](https://oxc.rs/docs/guide/usage/linter.html) plugin with 18 rules for problems that come up in Obsidian community plugin review. Run it while you work and fix them before you submit.
 
 It runs inside Oxlint, so you don't need ESLint. The rules are adapted from Obsidian's own [ESLint plugin](https://github.com/obsidianmd/eslint-plugin/tree/0.6.0) and keep its `obsidianmd/*` rule IDs. The package has no runtime dependencies.
 
@@ -32,7 +32,7 @@ You need Node 20.19 or later in the 20.x series, or Node 22.12 or later. CI test
 
 ## Lint your plugin
 
-Create `.oxlintrc.json` next to your `manifest.json`. The recommended preset turns on all 19 rules as errors.
+Create `.oxlintrc.json` next to your `manifest.json`. The recommended preset turns on all 18 rules as errors.
 
 ```json
 {
@@ -54,7 +54,7 @@ npx oxlint src
   </picture>
 </p>
 
-Each report gives the file, line and rule. Oxlint exits with status 1 when a rule set to `"error"` reports, so the same command can fail a CI job. On a plugin with 1,039 source files, all 19 rules finished in about 0.9 seconds with 12 threads.
+Each report gives the file, line and rule. Oxlint exits with status 1 when a rule set to `"error"` reports, so the same command can fail a CI job. On a plugin with 1,039 source files, the 19 rules in version 0.3.0 finished in about 0.9 seconds with 12 threads.
 
 Oxlint also runs its own `correctness` rules by default. To see only the Obsidian rules, add `"categories": { "correctness": "off" }` to the config.
 
@@ -136,16 +136,15 @@ On an older Node version, name the file `oxlint.config.mjs` and pass it with `np
 
 ### Set the plugin name and app version
 
-Four rules read the nearest `manifest.json`, starting in the linted file's folder and moving up. In a monorepo, each plugin uses its own manifest.
+Three rules read the nearest `manifest.json`, starting in the linted file's folder and moving up. In a monorepo, each plugin uses its own manifest.
 
-| Rule                                            | Reads           | Without a usable value |
-| ----------------------------------------------- | --------------- | ---------------------- |
-| `commands/no-plugin-name-in-command-name`       | `name`          | Reports nothing        |
-| `settings-tab/no-problematic-settings-headings` | `name`          | Skips the name check   |
-| `prefer-file-manager-trash-file`                | `minAppVersion` | Stays on               |
-| `prefer-get-language`                           | `minAppVersion` | Stays on               |
+| Rule                                      | Reads           | Without a usable value |
+| ----------------------------------------- | --------------- | ---------------------- |
+| `commands/no-plugin-name-in-command-name` | `name`          | Reports nothing        |
+| `prefer-file-manager-trash-file`          | `minAppVersion` | Stays on               |
+| `prefer-get-language`                     | `minAppVersion` | Stays on               |
 
-To override the manifest for all four, use `settings.obsidian`. Every field is optional, and `manifestPath` is relative to the folder you run Oxlint from.
+To override the manifest for all three, use `settings.obsidian`. Every field is optional, and `manifestPath` is relative to the folder you run Oxlint from.
 
 ```json
 {
@@ -159,7 +158,7 @@ To override the manifest for all four, use `settings.obsidian`. Every field is o
 }
 ```
 
-A rule's own option wins over the shared setting. The first two rules accept `pluginName`, and the other two accept `minAppVersion`. An empty `pluginName` turns name matching off. The remaining 15 rules take no options.
+A rule's own option wins over the shared setting. The first rule accepts `pluginName`, and the other two accept `minAppVersion`. An empty `pluginName` turns name matching off. The remaining 15 rules take no options.
 
 ```json
 {
@@ -179,12 +178,11 @@ Add the `obsidianmd/` prefix when you use these names in a config.
 
 ### Commands and settings
 
-| Rule                                            | Reports                                                                                | Do this instead                                             |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `commands/no-default-hotkeys`                   | A non-empty `hotkeys` array in `addCommand`                                            | Let users choose their own hotkeys                          |
-| `commands/no-plugin-name-in-command-name`       | `name: "Field Notes: Capture"`                                                         | `name: "Capture"`, since Obsidian shows the plugin name     |
-| `settings-tab/no-manual-html-headings`          | `createEl("h1")` to `createEl("h6")` in a settings tab                                 | `setName("Accounts").setHeading()` on a new `Setting`       |
-| `settings-tab/no-problematic-settings-headings` | Headings such as "Display options", or a first heading of "General" or the plugin name | Name the section for its content, or drop the first heading |
+| Rule                                      | Reports                                                | Do this instead                                         |
+| ----------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------- |
+| `commands/no-default-hotkeys`             | A non-empty `hotkeys` array in `addCommand`            | Let users choose their own hotkeys                      |
+| `commands/no-plugin-name-in-command-name` | `name: "Field Notes: Capture"`                         | `name: "Capture"`, since Obsidian shows the plugin name |
+| `settings-tab/no-manual-html-headings`    | `createEl("h1")` to `createEl("h6")` in a settings tab | `setName("Accounts").setHeading()` on a new `Setting`   |
 
 ### Windows, DOM and styles
 
@@ -224,19 +222,18 @@ Add the `obsidianmd/` prefix when you use these names in a config.
 <details>
 <summary>See what the rules allow</summary>
 
-- **`commands/no-default-hotkeys`:** an empty `hotkeys: []`.
-- **`commands/no-plugin-name-in-command-name`:** a leading word used as a verb, such as "Zoom in" for a plugin named Zoom.
+- **`commands/no-default-hotkeys`:** an empty `hotkeys: []`, and imported or computed values that the rule cannot resolve in the file.
+- **`commands/no-plugin-name-in-command-name`:** the plugin name without label punctuation, such as "Zoom in" or "Fit Sync", and the name anywhere after the start.
 - **`detach-leaves`:** detaching leaves from an explicit close action.
 - **`hardcoded-config-path`:** names such as `.obsidianrc`, `.obsidian.vimrc` and `publish.obsidian.md`.
 - **`no-forbidden-elements`:** elements that stay inside a shadow root or an iframe document.
 - **`no-global-this`:** type references and direct `typeof` checks.
-- **`no-static-styles-assignment`:** dynamic values, clearing a style, and CSS custom properties set through `setCssProps` or `setCssStyles`.
+- **`no-static-styles-assignment`:** dynamic values, clearing a style, and CSS custom properties set through `setCssProps` or `setCssStyles`. It also skips receivers that nothing in the file identifies as a DOM element. The rule looks at DOM types, element-creating calls and Obsidian's `el` and `*El` names.
 - **`no-tfile-tfolder-cast`:** `TFile | TFolder`, empty initializers such as `[] as TFile[]`, and `find`, `findLast` or `filter` callbacks that check `instanceof`.
 - **`platform`:** `navigator.userAgentData.platform` and `process.platform`.
 - **`prefer-active-doc`:** main-window controls such as the status bar, and code that handles each window's document.
 - **`prefer-file-manager-trash-file`:** a dynamic trash destination, and branches that offer several ways to delete.
 - **`prefer-window-timers`:** animation frames on `activeWindow`, and timer functions you define or import.
-- **`settings-tab/no-problematic-settings-headings`:** action names such as "Export settings".
 
 </details>
 

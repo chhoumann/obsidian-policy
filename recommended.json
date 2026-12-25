@@ -18,7 +18,6 @@
     "obsidianmd/prefer-window-timers": "error",
     "obsidianmd/sample-names": "error",
     "obsidianmd/settings-tab/no-manual-html-headings": "error",
-    "obsidianmd/settings-tab/no-problematic-settings-headings": "error",
     "obsidianmd/vault/iterate": "error"
   }
 }

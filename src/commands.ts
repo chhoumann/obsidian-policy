@@ -1,6 +1,6 @@
 import type { Context, ESTree, Visitor, VisitorWithHooks } from "@oxlint/plugins";
 import type { Node } from "./ast";
-import { keyName, methodName } from "./ast";
+import { binding, initializer, keyName, methodName, unwrapAssertion } from "./ast";
 import { pluginName } from "./manifest";
 
 function isCommandProperty(
@@ -10,14 +10,18 @@ function isCommandProperty(
   return prop.type === "Property" && keyName(prop) === name;
 }
 
+// Only punctuation proves that a leading plugin name is a label. "Zoom in" and
+// "Fit Sync" may use the same word as an ordinary part of the command.
 function labelPattern(name: string) {
   if (!name.trim()) return null;
-  const phrase = name
+  const label = name
     .trim()
     .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
     .replace(/\s+/gu, "\\s+");
-  const word = String.raw`[\p{L}\p{N}\p{M}]`;
-  return new RegExp(`(?<!${word})${phrase}(?!${word})`, "giu");
+  return new RegExp(
+    String.raw`^\s*(?:${label}(?:\s*[:|—]|\s+[-–/>](?:\s|$))|\[${label}\]|\(${label}\))`,
+    "iu",
+  );
 }
 
 export function commandName(context: Context): VisitorWithHooks {
@@ -37,12 +41,7 @@ export function commandName(context: Context): VisitorWithHooks {
           typeof prop.value.value !== "string"
         )
           continue;
-        const name = prop.value.value;
-        const [first, second] = name.matchAll(pattern);
-        if (!first) continue;
-        // A leading word in a sentence ("Zoom in") is not a label.
-        if (!second && first.index === 0 && /^\s+\p{Ll}/u.test(name.slice(first[0].length)))
-          continue;
+        if (!pattern.test(prop.value.value)) continue;
         context.report({
           node: prop,
           message:
@@ -53,16 +52,30 @@ export function commandName(context: Context): VisitorWithHooks {
   };
 }
 
-function isEmptyArray(node: Node) {
-  let current = node;
-  while (
-    current.type === "TSAsExpression" ||
-    current.type === "TSSatisfiesExpression" ||
-    current.type === "TSTypeAssertion"
-  ) {
-    current = current.expression;
+// Report only bindings visible in this file. An imported or computed value may be empty.
+function bindsHotkey(context: Context, node: Node, seen = new Set<Node>()): boolean {
+  node = unwrapAssertion(node);
+  if (seen.has(node)) return false;
+  seen.add(node);
+  switch (node.type) {
+    case "ArrayExpression":
+      return node.elements.some(
+        (item) =>
+          item !== null &&
+          (item.type !== "SpreadElement" || bindsHotkey(context, item.argument, seen)),
+      );
+    case "ConditionalExpression":
+      return (
+        bindsHotkey(context, node.consequent, seen) || bindsHotkey(context, node.alternate, seen)
+      );
+    case "LogicalExpression":
+      return bindsHotkey(context, node.left, seen) || bindsHotkey(context, node.right, seen);
+    case "Identifier": {
+      const init = initializer(binding(context, node));
+      return !!init && bindsHotkey(context, init, seen);
+    }
   }
-  return current.type === "ArrayExpression" && current.elements.length === 0;
+  return false;
 }
 
 export function noDefaultHotkeys(context: Context): Visitor {
@@ -70,7 +83,7 @@ export function noDefaultHotkeys(context: Context): Visitor {
     CallExpression({ callee, arguments: [command] }) {
       if (methodName(callee) !== "addCommand" || command?.type !== "ObjectExpression") return;
       for (const prop of command.properties) {
-        if (isCommandProperty(prop, "hotkeys") && !isEmptyArray(prop.value)) {
+        if (isCommandProperty(prop, "hotkeys") && bindsHotkey(context, prop.value)) {
           context.report({
             node: prop,
             message:

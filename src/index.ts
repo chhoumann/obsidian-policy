@@ -4,7 +4,6 @@ import { commandName, noDefaultHotkeys } from "./commands";
 import { preferActiveDoc } from "./document";
 import { noForbiddenElements } from "./elements";
 import { noGlobalThis, preferWindowTimers } from "./globals";
-import { noProblematicHeadings } from "./headings";
 import { detachLeaves, noManualHeadings } from "./lifecycle";
 import { minAppVersionOptions, nameOptions } from "./manifest";
 import { objectAssign, platform, preferGetLanguage } from "./runtime";
@@ -45,10 +44,6 @@ const rules = defineRules({
   "prefer-window-timers": { createOnce: preferWindowTimers },
   "sample-names": { createOnce: sampleNames },
   "settings-tab/no-manual-html-headings": { createOnce: noManualHeadings },
-  "settings-tab/no-problematic-settings-headings": {
-    meta: nameOptions,
-    createOnce: noProblematicHeadings,
-  },
   "vault/iterate": { createOnce: vaultIterate },
 });
 

@@ -13,6 +13,14 @@ const rules = {
       'el.setAttribute("style", "");',
       'el.setCssStyles({ [key]: "red", top: y, ...styles });',
       'el.setCssProps({ "--color": "blue" });',
+      'settings.style.theme = "compact"; this.style.type = "dashed"; chart!.style.shape = "round";',
+      'xml.setAttribute("style", "compact"); theme.setCssProps({ color: "red" });',
+      'const el = new Theme(); el.setAttribute("style", "compact"); el.setCssStyles({ color: "red" });',
+      'export function f(el: ChartNode) { el.setAttribute("style", "compact"); el.style.color = "red"; }',
+      'import type { HTMLElement } from "./model"; export function f(el: HTMLElement) { el.style.color = "red"; }',
+      'export class A { el = { style: { color: "" } }; run() { this.el.style.color = "red"; } }',
+      'export class A { chartEl: Chart; run() { this.chartEl.setCssProps({ color: "red" }); } }',
+      '(el as unknown as Chart).setCssProps({ color: "red" });',
     ],
     invalid: [
       'el.style.cssText = "color:red";',
@@ -22,6 +30,19 @@ const rules = {
       'el.setAttribute(`style`, "color:red");',
       'el.setCssProps({ "--color": "red", color: "red", width: "2px" });',
       'el.setCssStyles({ [`width`]: "2px" });',
+      'export function f(node: HTMLElement | null) { node!.setAttribute("style", "color:red"); }',
+      'export function f(node: SVGElement) { node.style.color = "red"; }',
+      '(evt.target as HTMLElement).style.color = "red";',
+      'const box = containerEl.createDiv(); box.setCssProps({ color: "red" });',
+      'const box = createDiv(); box.style.color = "red";',
+      'const box = activeDocument.createElement("div"); box.style.color = "red";',
+      'activeDocument.body.setAttribute("style", "color:red");',
+      'box.querySelector(".a")?.setAttribute("style", "color:red");',
+      'export class A { status: HTMLElement; run() { this.status.style.color = "red"; } }',
+      'export class A { status = this.addStatusBarItem(); run() { this.status.setCssStyles({ color: "red" }); } }',
+      'export class A { statusEl = null; run() { this.statusEl.style.color = "red"; } }',
+      'button.buttonEl.style.color = "red"; ',
+      'box.createDiv({}, (el) => { el.style.color = "red"; });',
     ],
   },
   "prefer-window-timers": {
@@ -124,12 +145,17 @@ const rules = {
       "plugin.addCommand({ name: `NoteTweet: Post` });",
       'plugin.addCommand({ [name]: "NoteTweet" });',
       "plugin.addCommand(command);",
+      'plugin.addCommand({ name: "NoteTweet Post" });',
+      'plugin.addCommand({ name: "Post with NoteTweet" });',
+      'plugin.addCommand({ name: "Import into notetweet: draft" });',
+      'plugin.addCommand({ name: "NoteTweet-style post" });',
+      'plugin.addCommand({ name: "NoteTweet" });',
     ],
     invalid: [
       'plugin.addCommand({ name: "notetweet: Post" });',
-      'plugin.addCommand({ "name": "Post (NoteTweet)" });',
-      'plugin.addCommand({ ["name"]: "NoteTweet Post" });',
-      'plugin.addCommand({ name: "NoteTweet helper (NoteTweet)" });',
+      'plugin.addCommand({ "name": "NoteTweet - Post" });',
+      'plugin.addCommand({ ["name"]: "[NoteTweet] Post" });',
+      'plugin.addCommand({ name: "NoteTweet: helper (NoteTweet)" });',
     ],
   },
   "commands/no-default-hotkeys": {
@@ -139,11 +165,22 @@ const rules = {
       'plugin.addCommand({ id: "open", name: "Open", hotkeys: [] as Hotkey[] });',
       'plugin.addCommand({ id: "open", name: "Open", [hotkeys]: [{ modifiers: ["Mod"], key: "k" }] });',
       "plugin.addCommand(command);",
+      "const none: Hotkey[] = []; plugin.addCommand({ hotkeys: none });",
+      "const hotkeys = [] as Hotkey[]; plugin.addCommand({ hotkeys });",
+      "const none = []; plugin.addCommand({ hotkeys: [...none] });",
+      'import { hotkeys } from "./config"; plugin.addCommand({ hotkeys });',
+      "plugin.addCommand({ hotkeys: getHotkeys() }); plugin.addCommand({ hotkeys: undefined });",
+      "plugin.addCommand({ hotkeys: settings.hotkeys ?? [] });",
+      "let keys = [key]; keys = []; plugin.addCommand({ hotkeys: keys });",
+      "const loop = [...loop]; plugin.addCommand({ hotkeys: loop });",
     ],
     invalid: [
       'plugin.addCommand({ id: "open", name: "Open", hotkeys: [{ modifiers: ["Mod"], key: "k" }] });',
       'plugin.addCommand({ id: "open", "hotkeys": [{ modifiers: ["Ctrl"], key: "p" }] });',
-      'plugin.addCommand({ id: "open", ["hotkeys"]: myHotkeys });',
+      'const keys = [{ modifiers: ["Mod"], key: "k" }]; plugin.addCommand({ ["hotkeys"]: keys });',
+      "const hotkeys = [key] as const; plugin.addCommand({ hotkeys });",
+      "const keys = [key]; plugin.addCommand({ hotkeys: [...keys] });",
+      "plugin.addCommand({ hotkeys: Platform.isMacOS ? [key] : [] });",
     ],
   },
   "hardcoded-config-path": {
@@ -349,16 +386,6 @@ const rules = {
       "vault.getFiles().find(function (this: void, file: TFile) { return target == file.path; });",
     ],
   },
-  "settings-tab/no-problematic-settings-headings": {
-    valid: [
-      'class Tab extends PluginSettingTab { display() { new Setting(el).setName("Import settings").setHeading(); } }',
-      'class Tab extends PluginSettingTab { display() { new Setting(el).setHeading().setName("Accounts"); } }',
-    ],
-    invalid: [
-      'class Tab extends PluginSettingTab { display() { new Setting(el).setHeading().setName("NoteTweet"); } }',
-      'class Tab extends PluginSettingTab { display() { new Setting(el).setName("Display options").setHeading(); } }',
-    ],
-  },
 } satisfies Record<RuleName, { valid: string[]; invalid: string[] }>;
 
 it("enables every registered rule at error severity in the JSON preset", () => {
@@ -492,10 +519,16 @@ it("follows aliased and namespaced Obsidian setting tabs and rejects unrelated c
       .map((d) => [d.filename, d.code]),
   ).toEqual([
     ["alias.ts", "obsidianmd(settings-tab/no-manual-html-headings)"],
-    ["alias.ts", "obsidianmd(settings-tab/no-problematic-settings-headings)"],
     ["namespace.ts", "obsidianmd(settings-tab/no-manual-html-headings)"],
-    ["namespace.ts", "obsidianmd(settings-tab/no-problematic-settings-headings)"],
   ]);
+});
+
+it("accepts any wording in settings headings", () => {
+  const code = ["General", "Settings", "Display options", "NoteTweet"]
+    .map((name) => `new Setting(this.containerEl).setName("${name}").setHeading();`)
+    .join("\n");
+  const tab = `class Tab extends PluginSettingTab { display() { ${code} } }`;
+  expect(lint([{ filename: "tab.ts", code: tab }], all, '{"name":"NoteTweet"}')).toEqual([]);
 });
 
 it("recognizes runtime globals through ambient declarations and type-only names", () => {
@@ -586,7 +619,6 @@ it("uses the nearest plugin name and minAppVersion when linting from a monorepo 
   );
   expect(locations(result)).toEqual([
     [nested.filename, 1, "obsidianmd(commands/no-plugin-name-in-command-name)"],
-    [nested.filename, 5, "obsidianmd(settings-tab/no-problematic-settings-headings)"],
     [nested.filename, 7, "obsidianmd(prefer-file-manager-trash-file)"],
     ["packages/other/main.ts", 3, "obsidianmd(commands/no-plugin-name-in-command-name)"],
   ]);
