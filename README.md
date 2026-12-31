@@ -256,5 +256,3 @@ pnpm run release:check
 ```
 
 obsidian-policy is [MIT-licensed](LICENSE). The rules and fixtures are adapted from [Obsidian's ESLint plugin](https://github.com/obsidianmd/eslint-plugin/tree/0.6.0) ([LICENSE-Obsidian](LICENSE-Obsidian)) and the [Oxlint rules in NoteTweet](https://github.com/chhoumann/notetweet_obsidian/pull/109). See [CHANGELOG.md](CHANGELOG.md) for changes.
-
-obsidian-policy is an independent project, not affiliated with or endorsed by Obsidian.
